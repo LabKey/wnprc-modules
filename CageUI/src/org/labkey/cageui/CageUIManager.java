@@ -287,7 +287,7 @@ public class CageUIManager
         UserSchema studySchema = QueryService.get().getUserSchema(user, container, "study");
         UserSchema cageUISchema = QueryService.get().getUserSchema(user, container, "cageui");
 
-        TableInfo studyHousingTable = studySchema.getTable("housing_test");
+        TableInfo studyHousingTable = studySchema.getTable("housing");
         TableInfo cageUIHousingConditionTable = cageUISchema.getTable("housing_condition_records");
         TableInfo cageUIAllHistoryTable = cageUISchema.getTable("all_history");
 
@@ -699,7 +699,7 @@ public class CageUIManager
     public static HousingForm getPreviousHousingForm(String prevFormLsid, User user, Container container)
     {
         UserSchema studySchema = QueryService.get().getUserSchema(user, container, "study");
-        TableInfo housingTable = studySchema.getTable("housing_test");
+        TableInfo housingTable = studySchema.getTable("housing");
         SimpleFilter housingFilter = new SimpleFilter(FieldKey.fromParts("lsid"), prevFormLsid);
         TableSelector housingSelector = new TableSelector(housingTable, housingFilter, null);
 

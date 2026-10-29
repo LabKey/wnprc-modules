@@ -1587,12 +1587,12 @@ export const saveRoomHelper = async (room: Room, sessionLog: SessionLog, oldTemp
 
 /**
  * Helper function that fetches cage size requirements from ehr_lookups.cageclass,
- * retrieves the animals currently in a room + cage from study.housing_test,
+ * retrieves the animals currently in a room + cage from study.housing,
  * looks up their current weights in study.demographicsWeightChange
  * and determines if the cage is over or under its weight limit.
  *
  * @param room Room name
- * @param cage Cage objectId in housing_test and cageui.cages
+ * @param cage Cage objectId in housing and cageui.cages
  * @param abortSignal Optional AbortSignal for query cancellation
  * @returns CageWeightResult containing allowedWeight, actualWeight, status ('over' | 'under' | 'equal'), isOverWeight, and details.
  */

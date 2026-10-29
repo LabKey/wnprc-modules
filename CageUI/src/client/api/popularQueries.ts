@@ -255,7 +255,7 @@ export const fetchCurrentCageMods = async (cageId: string): Promise<string[]> =>
 export const fetchHousingForm = async (lsid: string): Promise<any> => {
     const config: Query.SelectRowsOptions = {
         schemaName: 'study',
-        queryName: 'housing_test',
+        queryName: 'housing',
         columns: ['Id', 'date', 'enddate', 'room','room/rowid', 'cage', 'cage/cage_number',
             'cond', 'cond/special_condition','cond/pair_condition','cond/cage_condition','cond/social_condition',
             'cond/special_condition/title','cond/pair_condition/title','cond/cage_condition/title','cond/social_condition/title',
@@ -343,16 +343,16 @@ export const fetchCageDimensions = async (cageObjectId: string, abortSignal?: Ab
 };
 
 /**
- * Fetches the IDs of animals currently in a room and cage from study.housing_test.
+ * Fetches the IDs of animals currently in a room and cage from study.housing.
  *
  * @param room The room identifier/name
- * @param cageObjectId The cage objectId in housing_test (cage column)
+ * @param cageObjectId The cage objectId in housing (cage column)
  * @param abortSignal Optional AbortSignal for query cancellation
  */
 export const fetchAnimalsInActiveHousingCage = async (room: string, cageObjectId: string, abortSignal?: AbortSignal): Promise<string[]> => {
     const config: Query.SelectRowsOptions = {
         schemaName: 'study',
-        queryName: 'housing_test',
+        queryName: 'housing',
         columns: ['Id', 'room', 'cage', 'enddate'],
         filterArray: [
             Filter.create('room', room, Filter.Types.EQUAL),

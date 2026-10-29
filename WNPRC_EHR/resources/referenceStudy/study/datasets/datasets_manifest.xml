@@ -190,9 +190,6 @@
     <dataset name="housing" id="1018" category="ColonyManagement" type="Standard">
       <tags/>
     </dataset>
-    <dataset name="housing_test" id="1019" category="ColonyManagement" type="Standard">
-      <tags/>
-    </dataset>
     <dataset name="inbreeding" id="5001" category="ColonyManagement" type="Standard">
       <tags/>
     </dataset>

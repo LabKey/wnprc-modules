@@ -17,35 +17,20 @@
  */
 
 SELECT
+    c.room || '-' || c.cage_number as location,
+    c.room,
+    c.cage_number,
+    c.cage_object_id,
+    count(DISTINCT h.id) as TotalAnimals,
+    group_concat(DISTINCT h.id, chr(10)) as animals
 
-    d2.id,
+FROM cageui.cagesInRoom c
 
-    CASE
-        WHEN d2.cage is null then d2.room
-        ELSE (d2.room || '-' || d2.cage.cage_number)
-        END AS Location,
+         LEFT JOIN study.housing h
 
-    d2.room.area,
+                   ON (c.room=h.room AND c.cage_object_id=h.cage)
 
-    d2.room,
+WHERE h.isActive = true
 
-    d2.cage as cage,
+GROUP BY c.room, c.cage_number, c.cage_object_id;
 
-    d2.cond as cond,
-
-    d2.date,
-
-    d2.reason,
-
-    d2.remark,
-
-    coalesce(d2.room, '') as room_order,
-    d2.room_sortValue @hidden,
-
-    coalesce(d2.cage, '') as cage_order,
-    d2.cage_sortValue @hidden
-
-FROM study.housing_test d2
-
-WHERE d2.enddate IS NULL
-  AND d2.qcstate.publicdata = true

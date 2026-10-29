@@ -106,7 +106,7 @@ Run this script to update the old housing condition code pc to pcp.
 5. Update cage in housing_test
 
 ```
-<button id="executeButton"> Update cageNew in housing_test </button>
+<button id="executeButton"> Update cageNew in housing </button>
 <div id="js-content" style="margin-top: 1rem;"></div>
 
 <script type="text/javascript" nonce="<%=scriptNonce%>">
@@ -618,3 +618,146 @@ Run this script to update the old housing condition code pc to pcp.
 </script>
 ```
 
+# Phase 2
+
+After the inital testing period we will get rid of the housing_test table and sync everything up to the housing table.
+
+1. Add cage and cond to demographics, housing, rename old ones to cageOld, condOld.
+
+2. Run this script to sync up the housing table cages.
+```
+<button id="executeButton"> Update cage in housing </button>
+<div id="js-content" style="margin-top: 1rem;"></div>
+
+<script type="text/javascript" nonce="<%=scriptNonce%>">
+    let $ = jQuery;
+
+    function executeCustomJavascript() {
+        LABKEY.Query.selectRows({
+            schemaName: 'study',
+            queryName: 'housing',
+            columns: 'room,cageOld,lsid,cage', // ensure cageOld is selected
+            filterArray: [LABKEY.Filter.create('enddate', null, LABKEY.Filter.Types.ISBLANK)],
+            success: function(housingData) {
+                housingData = housingData || {};
+                housingData.rows = housingData.rows || [];
+
+                // Fetch cage mapping from cageui.cagesInRoom
+                LABKEY.Query.selectRows({
+                    schemaName: 'cageui',
+                    queryName: 'cagesInRoom',
+                    columns: 'room,cage_number,cage_object_id',
+                    success: function(cagesData) {
+                        cagesData = cagesData || {};
+                        cagesData.rows = cagesData.rows || [];
+
+                        // Build a lookup map: key = "room|cage_number", value = cage_object_id
+                        let cageLookup = {};
+                        for (let cage of cagesData.rows) {
+                            let key = cage.room + '|' + cage.cage_number;
+                            cageLookup[key] = cage.cage_object_id;
+                        }
+
+                        // Prepare rows to update
+                        let rowsToUpdate = [];
+                        for (let h of housingData.rows) {
+                            let key = h.room + '|' + parseInt(h.cageOld);
+                            let newCageObjId = cageLookup[key];
+
+                            if (newCageObjId) {
+                                rowsToUpdate.push({
+                                    lsid: h.lsid,
+                                    cage: newCageObjId
+                                });
+                            }
+                        }
+
+                        // UI: show what will be updated
+                        let $content = $("#js-content").empty();
+                        if (rowsToUpdate.length === 0) {
+                            $content.append($('<p/>').text('No updates needed.'));
+                            return;
+                        }
+
+                        $content.append(
+                            $('<h3/>').text('Rows to update: ' + rowsToUpdate.length)
+                        ).append(
+                            $('<table border="1" cellpadding="4" style="border-collapse: collapse;">')
+                                .append($('<thead/>').append(
+                                    $('<tr/>')
+                                        .append($('<th/>').text('#'))
+                                        .append($('<th/>').text('room'))
+                                        .append($('<th/>').text('cageOld'))
+                                        .append($('<th/>').text('new cage (cage_object_id)'))
+                                ))
+                        );
+
+                        let $tbody = $('<tbody/>');
+                        for (let i = 0; i < rowsToUpdate.length; i++) {
+                            let row = rowsToUpdate[i];
+                            // Find original row to show context
+                            let origRow = housingData.rows.find(r => r.lsid === row.lsid);
+                            $tbody.append(
+                                $('<tr/>')
+                                    .append($('<td/>').text(i + 1))
+                                    .append($('<td/>').text(origRow ? origRow.room : 'N/A'))
+                                    .append($('<td/>').text(origRow ? origRow.cageOld : 'N/A'))
+                                    .append($('<td/>').text(row.cage))
+                            );
+                        }
+                        $content.find('table').append($tbody);
+
+                        // Add "Update" button
+                        $content.append(
+                            $('<br/><br/>')
+                        ).append(
+                            $('<button/>')
+                                .text('Confirm Update ' + rowsToUpdate.length + ' Rows')
+                                .css('margin-top', '1rem')
+                                .click(function(e) {
+                                    LABKEY.Query.updateRows({
+                                        schemaName: 'study',
+                                        queryName: 'housing',
+                                        rows: rowsToUpdate,
+                                        success: function(updateData) {
+                                            $content.append(
+                                                $('<span/>', {
+                                                    style: 'color: green; font-weight: bold;'
+                                                }).text('✅ Success! ' + updateData.rows.length + ' rows updated.')
+                                            );
+                                        },
+                                        failure: function(error) {
+                                            console.error('Update failed:', error);
+                                            $content.append(
+                                                $('<span/>', {
+                                                    style: 'color: red;'
+                                                }).text('❌ Update failed. See console for details.')
+                                            );
+                                        }
+                                    });
+                                })
+                        );
+
+                    },
+                    failure: function(error) {
+                        $("#js-content").append(
+                            $('<span/>', { style: 'color: red;' })
+                                .text('Failed to load cagesInRoom: ' + (error.message || error))
+                        );
+                    }
+                });
+            },
+            failure: function(error) {
+                $("#js-content").append(
+                    $('<span/>', { style: 'color: red;' })
+                        .text('Failed to load housing_test: ' + (error.message || error))
+                );
+            }
+        });
+    }
+
+    LABKEY.Utils.onReady(function() {
+        document.getElementById("executeButton").onclick = executeCustomJavascript;
+    });
+</script>
+```

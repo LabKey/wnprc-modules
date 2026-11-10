@@ -51,11 +51,14 @@ import {
     checkIsAdopted, checkIsMale, getSocialCode, checkIsMotherInDest, checkIsFatherInDest, checkIsAdoptedMotherInDest,
     checkIsAdoptedFatherInDest,
     getEffectiveCageId,
+    getEffectiveRoomName,
+    getEffectiveCageLabel,
     getOriginalCageId,
     getPlannedOccupantsForCage,
     checkAnyAnimalBelongsToProject
 } from '../../utils/housingTransferHelpers';
 import { checkCageWeightLimit } from '../../utils/helpers';
+import { CageWeightResult } from '../../types/typings';
 
 interface HousingDataGridProps {
     prevData: boolean;
@@ -238,6 +241,53 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
             }
         });
     }, [animals, fetchProjectOptions]);
+
+    useEffect(() => {
+        const roomsToFetch = new Set<string>();
+        animals.forEach(animal => {
+            const roomLabel = animal.destinationRoom?.label;
+            const isSpecial = isSpecialHousing(animal);
+            const inTransit = isInTransit(animal);
+            const isNoChange = animal.destinationRoom?.value === 'No Change' || animal.destinationRoom?.label === 'No Change';
+
+            if (roomLabel && !isSpecial && !inTransit && !isNoChange && !rowMetadata[animal.id]?.cageOptions) {
+                roomsToFetch.add(roomLabel);
+            }
+        });
+
+        if (roomsToFetch.size === 0) return;
+
+        roomsToFetch.forEach(room => {
+            const config: Query.SelectRowsOptions = {
+                schemaName: 'cageui',
+                queryName: 'cagesInRoom',
+                columns: ['room', 'rack_object_id', 'rackid', 'cage_object_id', 'cage_number'],
+                filterArray: [Filter.create('room', room, Filter.Types.EQUALS)]
+            };
+
+            labkeyActionSelectWithPromise(config).then(result => {
+                const cageOptions = result.rows.map(row => ({
+                    label: row.cage_number.toString(),
+                    value: row.cage_object_id
+                })).sort((a, b) => Number(a.label) - Number(b.label));
+
+                setRowMetadata(prev => {
+                    const next = { ...prev };
+                    animals.forEach(animal => {
+                        if (animal.destinationRoom?.label === room && (!next[animal.id]?.cageOptions || next[animal.id]?.cageOptions.length === 0)) {
+                            next[animal.id] = {
+                                ...next[animal.id],
+                                cageOptions
+                            };
+                        }
+                    });
+                    return next;
+                });
+            }).catch(err => {
+                console.error('Error fetching cage options for room ' + room, err);
+            });
+        });
+    }, [animals, isSpecialHousing, isInTransit, rowMetadata]);
 
 
 
@@ -509,6 +559,7 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
 
         if (newValue.value === 'No Change') {
             const specialCageOption = { label: 'No Change', value: '0' };
+            const location = animalLocations?.[paramId as string];
             setRowMetadata(prev => ({
                 ...prev,
                 [paramId]: {
@@ -519,13 +570,20 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
             }));
             updatedAnimalsState = animals.map(a =>
                 a.id === paramId
-                    ? { ...a, destinationRoom: newValue, destinationCage: specialCageOption }
+                    ? {
+                        ...a,
+                        destinationRoom: newValue,
+                        destinationCage: specialCageOption,
+                        currentRoom: a.currentRoom?.value ? a.currentRoom : (location?.room || a.currentRoom),
+                        currentCage: a.currentCage?.value ? a.currentCage : (location?.cage || a.currentCage)
+                    }
                     : a
             );
             onAnimalsChange(updatedAnimalsState);
             return updatedAnimalsState;
         }
 
+        // Otherwise: fetch cage options and return updated animal with cleared cage
         const selectedRoom = newValue.label;
         let cageOptions: Option<string>[] = [];
 
@@ -572,8 +630,6 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
         });
         onAnimalsChange(updatedAnimalsState);
         return updatedAnimalsState;
-
-        // Update condition codes as destination cage was cleared
     }, [animals, conditionCodes, onAnimalsChange]);
 
     const handleRemoveAnimal = useCallback((id: string) => {
@@ -616,39 +672,79 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
     }, [onAnimalsFound]);
 
     const processRowUpdate = useCallback(async (newRow: GridRowModel<HousingTransferData>, oldRow: GridRowModel<HousingTransferData>) => {
+        console.log("ProcessRowUpdate");
         let updatedAnimals = animals.map((row) => (row.id === newRow.id ? newRow : row));
         let finalRow = newRow;
 
-        if (newRow.destinationRoom?.value !== oldRow.destinationRoom?.value ||
-            (newRow.destinationRoom?.value === null && oldRow.destinationRoom?.value !== null)) {
+        const isRoomChanged = newRow.destinationRoom?.value !== oldRow.destinationRoom?.value ||
+            (newRow.destinationRoom?.value === null && oldRow.destinationRoom?.value !== null);
+        const isCageChanged = newRow.destinationCage?.value !== oldRow.destinationCage?.value;
+
+        if (isRoomChanged) {
             updatedAnimals = await handleRoomChange(newRow.id, newRow.destinationRoom);
             finalRow = updatedAnimals.find(a => a.id === newRow.id) || newRow;
-        } else if (newRow.destinationCage?.value !== oldRow.destinationCage?.value) {
-            if (newRow.destinationCage && newRow.destinationRoom?.label &&
-                newRow.destinationCage.value !== 'Special Housing' &&
-                newRow.destinationCage.label !== 'Special Housing' &&
-                newRow.destinationCage.value !== 'In Transit' &&
-                newRow.destinationCage.label !== 'In Transit' &&
-                newRow.destinationCage.value !== '0' &&
-                newRow.destinationCage.value !== '-1') {
+        }
 
-                const destCageId = newRow.destinationCage.value;
-                const destRoomName = newRow.destinationRoom.label;
-                const plannedOccupants = await getPlannedOccupantsForCage(destCageId, allAnimals, newRow.id);
+        const isNoChange = finalRow.destinationRoom?.value === 'No Change' ||
+                           finalRow.destinationRoom?.label === 'No Change' ||
+                           finalRow.destinationCage?.value === '0' ||
+                           finalRow.destinationCage?.label === 'No Change';
+
+        const shouldValidateCage = (isRoomChanged && isNoChange) || (!isRoomChanged && isCageChanged);
+
+        if (shouldValidateCage) {
+            const destCageId = getEffectiveCageId(finalRow);
+            const destRoomName = getEffectiveRoomName(finalRow, roomLabel);
+            const destCageLabel = getEffectiveCageLabel(finalRow);
+
+            if (destCageId && destRoomName &&
+                finalRow.destinationCage?.value !== 'Special Housing' &&
+                finalRow.destinationCage?.value !== 'In Transit' &&
+                finalRow.destinationCage?.value !== '-1') {
+
+                const currentAllAnimals = allAnimals.map(a => a.id === finalRow.id ? finalRow : a);
+                if (!currentAllAnimals.some(a => a.id === finalRow.id)) {
+                    currentAllAnimals.push(finalRow);
+                }
+                const plannedOccupants = await getPlannedOccupantsForCage(destCageId, currentAllAnimals, finalRow.id);
                 const weightResult = await checkCageWeightLimit(destRoomName, destCageId, plannedOccupants);
 
-                if (weightResult.isOverWeight) {
-                    const isExempt = await checkAnyAnimalBelongsToProject([newRow, ...plannedOccupants]);
+                if (weightResult.isOverWeight || weightResult.hasInsufficientHeight) {
+                    const movingAnimals = currentAllAnimals.filter(a => getEffectiveCageId(a) === destCageId);
+                    const isExempt = await checkAnyAnimalBelongsToProject([...movingAnimals, ...plannedOccupants]);
                     if (!isExempt) {
-                        const errorMsg = `Cannot move animal ${newRow.id} to Room ${destRoomName}, Cage ${newRow.destinationCage.label}: Cage weight limit exceeded (Total Weight: ${weightResult.actualWeight} lbs, Allowed: ${weightResult.allowedWeight} lbs${weightResult.cageSqft ? `, Required SQFT: ${weightResult.requiredSqft}, Cage SQFT: ${weightResult.cageSqft}` : ''}).`;
+                        const errorDetails: string[] = [];
+                        if (weightResult.isOverWeight) {
+                            errorDetails.push(`Cage weight limit exceeded (Total Weight: ${weightResult.actualWeight} lbs, Allowed: ${weightResult.allowedWeight} lbs${weightResult.cageSqft ? `, Required SQFT: ${weightResult.requiredSqft}, Cage SQFT: ${weightResult.cageSqft}` : ''})`);
+                        }
+                        if (weightResult.hasInsufficientHeight) {
+                            errorDetails.push(`Cage height requirement not met (Required Height: ${weightResult.requiredHeight} in, Cage Height: ${weightResult.cageHeight} in)`);
+                        }
+                        const errorMsg = `Cannot move animal ${finalRow.id} to Room ${destRoomName}, Cage ${destCageLabel}: ${errorDetails.join(' and ')}.`;
                         if (setFormErrors) {
                             setFormErrors([errorMsg]);
                         }
-                        finalRow = {
-                            ...newRow,
-                            destinationCage: { value: '', label: '' }
-                        };
-                        updatedAnimals = animals.map((row) => (row.id === newRow.id ? finalRow : row));
+                        if (isNoChange) {
+                            finalRow = {
+                                ...finalRow,
+                                destinationRoom: { value: null, label: '' },
+                                destinationCage: { value: '', label: '' }
+                            };
+                            setRowMetadata(prev => ({
+                                ...prev,
+                                [finalRow.id]: {
+                                    ...prev[finalRow.id],
+                                    cageOptions: [],
+                                    animalsInDestinationCage: []
+                                }
+                            }));
+                        } else {
+                            finalRow = {
+                                ...finalRow,
+                                destinationCage: { value: '', label: '' }
+                            };
+                        }
+                        updatedAnimals = animals.map((row) => (row.id === finalRow.id ? finalRow : row));
                         onAnimalsChange(updatedAnimals);
                         return finalRow;
                     } else {
@@ -662,7 +758,7 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
                     }
                 }
 
-                fetchAnimalsInCage(newRow.destinationRoom.label, newRow.destinationCage, newRow.id);
+                fetchAnimalsInCage(destRoomName, { value: destCageId, label: destCageLabel }, finalRow.id);
             }
         }
 
@@ -698,7 +794,7 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
 
         onAnimalsChange(updatedAnimals);
         return finalRow;
-    }, [animals, onAnimalsChange, handleRoomChange, fetchAnimalsInCage, fetchProjectOptions, rowMetadata]);
+    }, [animals, allAnimals, onAnimalsChange, handleRoomChange, fetchAnimalsInCage, fetchProjectOptions, rowMetadata, roomLabel, setFormErrors]);
 
     const getCellClassName = useCallback((params: GridCellParams<HousingTransferData>) => {
         const { field, value, row } = params;
@@ -813,7 +909,7 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
             field: 'condition',
             headerName: 'Condition',
             minWidth: 150,
-            editable: true,
+            editable: canEditCondition,
             display: 'flex',
             renderCell: (params: GridRenderCellParams) => {
                 const metadata = rowMetadata[params.id as string];

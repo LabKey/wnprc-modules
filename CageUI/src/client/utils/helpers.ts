@@ -70,6 +70,7 @@ import {
 import {
     addModEntries,
     areAllRacksNonDefault,
+    areRackObjectIdsUnique,
     canOpenContextMenu,
     createEmptyUnitLoc,
     findCageInGroup,
@@ -1492,7 +1493,14 @@ export const saveRoomHelper = async (room: Room, sessionLog: SessionLog, oldTemp
             roomName: roomName,
             reason: ['Cannot save room with mix of default racks and real racks']
         };
-        ;
+    }
+
+    if (!areRackObjectIdsUnique(room)) {
+        return {
+            success: false,
+            roomName: roomName,
+            reason: ['Cannot save room with duplicate racks. Each rack must have a unique objectId.']
+        };
     }
 
     // Create default mods for new rooms.
@@ -1589,12 +1597,13 @@ export const saveRoomHelper = async (room: Room, sessionLog: SessionLog, oldTemp
  * Helper function that fetches cage size requirements from ehr_lookups.cageclass,
  * retrieves the animals currently in a room + cage from study.housing,
  * looks up their current weights in study.demographicsWeightChange
- * and determines if the cage is over or under its weight limit.
+ * and determines if the cage is over or under its weight limit or height requirement.
  *
  * @param room Room name
- * @param cage Cage objectId in housing and cageui.cages
+ * @param cage Cage objectId in housing_test and cageui.cages
+ * @param animalIds Optional list of animal IDs (e.g. planned occupants during transfer)
  * @param abortSignal Optional AbortSignal for query cancellation
- * @returns CageWeightResult containing allowedWeight, actualWeight, status ('over' | 'under' | 'equal'), isOverWeight, and details.
+ * @returns CageWeightResult containing allowedWeight, actualWeight, status ('over' | 'under' | 'equal'), isOverWeight, hasInsufficientHeight, and details.
  */
 export const checkCageWeightLimit = async (
     room: string,
@@ -1615,76 +1624,120 @@ export const checkCageWeightLimit = async (
     const animals = await fetchDemographicsWeights(targetAnimalIds, abortSignal);
 
     // 3. Compute actual total weight of animals currently in the cage
-    const actualWeight = animals.reduce((sum, a) => sum + (a.weight || 0), 0);
+    let totalRequiredSqft = 0;
+    let maxRequiredHeight = 0;
+    const animalWeightStatus: { animalId: string; weight: number | null; maxAllowedWeight: number | null; isOver: boolean; tier?: any }[] = [];
 
-    // 4. Calculate required SQFT and height for all animals based on cageclass
-    let requiredSqft = 0;
-    let requiredHeight = 0;
-    animals.forEach(a => {
-        if (a.weight !== null && a.weight !== undefined) {
-            const matchingTier = cageClassList.find(c =>
-                (c.low <= a.weight && a.weight < c.high) ||
-                (c.low < a.weight && a.weight <= c.high) ||
-                (c.low <= a.weight && a.weight <= c.high)
+    for (const animal of animals) {
+        const weight = animal.weight ?? null;
+        const isOverWeight = weight !== null && weight !== undefined;
+
+        // Find appropriate tier for this animal
+        let tier: any = null;
+
+        if (weight !== null && weight !== undefined) {
+            tier = cageClassList.find(c =>
+                (c.low <= weight && weight < c.high) ||
+                (c.low < weight && weight <= c.high) ||
+                (c.low <= weight && weight <= c.high)
             );
-            if (matchingTier) {
-                requiredSqft += matchingTier.sqft;
-                if (matchingTier.height > requiredHeight) {
-                    requiredHeight = matchingTier.height;
+
+            // Fallback: if weight is >= highest tier, use highest
+            if (!tier && cageClassList.length > 0) {
+                const highestTier = cageClassList[cageClassList.length - 1];
+                if (weight >= highestTier.high) {
+                    tier = highestTier;
                 }
             }
         }
-    });
 
-    // 5. Determine allowed weight for the cage based on cage SQFT and cageclass
-    let allowedWeight: number | null = null;
-    const cageSqft = cageDimensions.sqft;
-    const cageHeight = cageDimensions.height;
+        // If we couldn't determine a tier, assume animal doesn't require weight/space (or skip validation)
+        if (!tier) {
+            // Add placeholder entry: no weight limit applied
+            animalWeightStatus.push({
+                animalId: animal.id,
+                weight: weight,
+                maxAllowedWeight: null,
+                isOver: false
+            });
+            continue;
+        }
 
-    if (cageSqft !== null && cageSqft !== undefined && cageClassList.length > 0) {
-        // Find all tiers whose SQFT requirement fits within the cage SQFT
-        const fittingTiers = cageClassList.filter(c => {
-            const fitsSqft = c.sqft <= cageSqft;
-            const fitsHeight = cageHeight !== null && cageHeight !== undefined ? c.height <= cageHeight : true;
-            return fitsSqft && fitsHeight;
+        // Track required SQFT & height
+        totalRequiredSqft += tier.sqft;
+        if (tier.height > maxRequiredHeight) maxRequiredHeight = tier.height;
+
+        // Per-animal weight check
+        const maxAllowedWeight = tier.high;
+        const isOver = weight > maxAllowedWeight;
+
+        animalWeightStatus.push({
+            animalId: animal.id,
+            weight,
+            maxAllowedWeight,
+            isOver,
+            tier
         });
+    }
 
+    // 4. Calculate cage-level SQFT-based allowed weight: only for reporting (e.g., "most animals fit under X lbs")
+    let cageSqft = cageDimensions.sqft ?? null;
+    let allowedWeight: number | null = null;
+
+    if (cageSqft && cageClassList.length > 0) {
+        const fittingTiers = cageClassList.filter(c => c.sqft <= cageSqft);
         if (fittingTiers.length > 0) {
             allowedWeight = Math.max(...fittingTiers.map(t => t.high));
         } else {
-            // If cage SQFT is smaller than the lowest tier requirement
+            // Cage too small even for smallest tier — allow nothing? Or cap at lowest tier's high?
             allowedWeight = cageClassList[0]?.high ?? null;
         }
     }
 
-    // 6. Determine if the weight limit is over, under, or equal
-    let isOverWeight = false;
-    let status: 'over' | 'under' | 'equal' = 'under';
+    // 5. Actual total weight (for display only — not used for validation)
+    const actualWeight = animals.reduce((sum, a) => sum + (a.weight || 0), 0);
 
-    if (allowedWeight !== null) {
-        if (actualWeight > allowedWeight || (cageSqft !== null && requiredSqft > cageSqft) || (cageHeight !== null && requiredHeight > cageHeight)) {
-            isOverWeight = true;
-            status = 'over';
-        } else if (actualWeight === allowedWeight && actualWeight > 0) {
-            isOverWeight = false;
-            status = 'equal';
-        } else {
-            isOverWeight = false;
-            status = 'under';
-        }
+    // 6. Determine overall status
+    const hasOverweightAnimal = animalWeightStatus.some(a => a.isOver);
+    const cageHeight = cageDimensions.height ?? null;
+    const hasInsufficientHeight = cageHeight !== null && cageHeight !== undefined && maxRequiredHeight > 0 && maxRequiredHeight > cageHeight;
+    const hasInsufficientSqft = cageSqft !== null && totalRequiredSqft > cageSqft;
+
+    const isOverWeight = hasOverweightAnimal || hasInsufficientSqft;
+
+    let status: 'over' | 'under' | 'equal' = 'under';
+    if (isOverWeight || hasInsufficientHeight) {
+        status = 'over';
+    } else if (animals.length > 0 && actualWeight > 0 && actualWeight === Math.round(actualWeight * 100) / 100 && allowedWeight !== null) {
+        // Rough equality check for display (though not used for validation)
+        status = 'equal';
     }
+
+    // 7. Build detailed per-animal result (optional, but useful for UI)
+    const overWeightAnimals = animalWeightStatus.filter(a => a.isOver).map(a => ({
+        id: a.animalId,
+        weight: a.weight,
+        limit: a.maxAllowedWeight
+    }));
 
     return {
         room,
         cage,
-        allowedWeight,
+        allowedWeight, // *cage-level* max weight (for reporting)
         actualWeight: Math.round(actualWeight * 100) / 100,
-        isOverWeight,
+        isOverWeight: isOverWeight, // true if any animal over its limit OR not enough SQFT
+        hasInsufficientHeight,
         status,
         cageSqft,
         cageHeight,
-        requiredSqft: Math.round(requiredSqft * 100) / 100,
-        requiredHeight,
-        animals
+        requiredSqft: Math.round(totalRequiredSqft * 100) / 100,
+        requiredHeight: Math.round(maxRequiredHeight * 100) / 100,
+        animals,
+        perAnimalWeightCheck: {
+            status: isOverWeight ? 'over' : 'under',
+            overWeightAnimals,
+            totalSqftUsed: totalRequiredSqft,
+            totalSqftAvailable: cageSqft
+        }
     };
 };

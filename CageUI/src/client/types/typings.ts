@@ -493,18 +493,27 @@ export interface AnimalWeightInfo {
     weight: number | null;
 }
 
+export interface PerAnimalWeightCheck {
+    status: 'over' | 'under';
+    overWeightAnimals: { id: string; weight: number | null; limit: number | null }[];
+    totalSqftUsed: number;
+    totalSqftAvailable: number | null;
+}
+
 export interface CageWeightResult {
     room: string;
     cage: string;
     allowedWeight: number | null;
     actualWeight: number;
     isOverWeight: boolean;
+    hasInsufficientHeight: boolean;
     status: 'over' | 'under' | 'equal';
     cageSqft: number | null;
     cageHeight: number | null;
     requiredSqft: number;
     requiredHeight: number;
     animals: AnimalWeightInfo[];
+    perAnimalWeightCheck?: PerAnimalWeightCheck;
 }
 
 export interface SvgSizes {

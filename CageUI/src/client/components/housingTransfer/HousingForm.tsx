@@ -29,7 +29,7 @@ import { LoadingScreen } from '../LoadingScreen';
 import { fetchConditionCodes } from '../../api/popularQueries';
 import { canEditConditionPermission } from '../../utils/homeHelpers';
 import { LayoutErrors } from '../LayoutErrors';
-import { checkCageWeightLimit } from '../../utils/helpers';
+import { checkCageWeightLimit, canForceSubmit } from '../../utils/helpers';
 import { checkAnyAnimalBelongsToProject, getEffectiveCageId, getEffectiveRoomName, getEffectiveCageLabel, getPlannedOccupantsForCage } from '../../utils/housingTransferHelpers';
 import { CageWeightResult } from '../../types/typings';
 
@@ -430,8 +430,17 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
                     const isExempt = await checkAnyAnimalBelongsToProject([...movingAnimals, ...plannedOccupants]);
                     if (!isExempt) {
                         if (weightResult.isOverWeight) {
-                            validationErrors.push(`Cage ${cageLabel} in Room ${roomName} exceeds weight limit (Total Weight: ${weightResult.actualWeight} lbs, Allowed: ${weightResult.allowedWeight} lbs${weightResult.cageSqft ? `, Required SQFT: ${weightResult.requiredSqft}, Cage SQFT: ${weightResult.cageSqft}` : ''}). Move cannot be completed.`);
+                            const overAnimals = weightResult.perAnimalWeightCheck?.overWeightAnimals;
+                            const totalRequired = weightResult.requiredSqft;
+                            const cageAvailable = weightResult.cageSqft ?? 0;
+
+                            const details = overAnimals?.length
+                                ? `${overAnimals.length === 1 ? 'Animal' : 'Animals'} ${overAnimals.map(a => a.id).join(', ')} each require sqft exceeding available`
+                                : `Required sqft (${totalRequired}) exceeds cage capacity (${cageAvailable})`;
+
+                            validationErrors.push(`Cage space limit exceeded (${details}: Required ${totalRequired} sqft, Available ${cageAvailable} sqft)`);
                         }
+
                         if (weightResult.hasInsufficientHeight) {
                             validationErrors.push(`Cage ${cageLabel} in Room ${roomName} does not meet height requirement (Required Height: ${weightResult.requiredHeight} in, Cage Height: ${weightResult.cageHeight} in). Move cannot be completed.`);
                         }
@@ -509,6 +518,51 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
             setIsSaving(false);
         });
     }, [allAnimals, prevForm, layoutChangeId, validateAllCages]);
+
+    const handleForceSubmit = useCallback(async () => {
+        setErrors([]);
+        setIsSaving(true);
+
+        let prevFormId;
+        if(prevForm){
+             prevFormId = ActionURL.getParameter('lsid');
+        }
+        startHousingTransfer(allAnimals, prevFormId, layoutChangeId, true).then((res) => {
+            if(res.success){
+                // Housing transfer complete
+                if(ActionURL.getReturnUrl()){
+                    window.location.href = ActionURL.getReturnUrl();
+                }else{
+                    window.location.href = ActionURL.buildURL(ActionURL.getController(), 'home', ActionURL.getContainer());
+                }
+            }else{
+                const resData = res as any;
+                if (resData?.errors && Array.isArray(resData.errors) && resData.errors.length > 0) {
+                    setErrors(resData.errors.map((e: any) => (typeof e === 'string' ? e : e.msg || e.message || JSON.stringify(e))));
+                } else if (resData?.reason) {
+                    setErrors(Array.isArray(resData.reason) ? resData.reason : [resData.reason]);
+                } else if (resData?.message) {
+                    setErrors([resData.message]);
+                } else {
+                    setErrors(['Housing Transfer Error']);
+                }
+            }
+            setIsSaving(false);
+        }).catch(err => {
+            if (err?.errors && Array.isArray(err.errors) && err.errors.length > 0) {
+                setErrors(err.errors.map((e: any) => (typeof e === 'string' ? e : e.msg || e.message || JSON.stringify(e))));
+            } else if (err?.exception) {
+                setErrors([err.exception]);
+            } else if (err?.message) {
+                setErrors([err.message]);
+            } else if (typeof err === 'string') {
+                setErrors([err]);
+            } else {
+                setErrors([`Error saving form: ${err}`]);
+            }
+            setIsSaving(false);
+        });
+    }, [allAnimals, prevForm, layoutChangeId]);
 
     const availableCenterAnimals = useMemo(() => {
         const addedAnimalIds = new Set(allAnimals.map(a => a.id));
@@ -620,6 +674,15 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
                     >
                         Submit
                     </button>
+                    {canForceSubmit(user) && (
+                        <button
+                            className="btn btn-danger"
+                            disabled={isSaving}
+                            onClick={handleForceSubmit}
+                        >
+                            Force Submit
+                        </button>
+                    )}
                 </div>
             )}
             {errors.length > 0 && <LayoutErrors errors={errors} />}

@@ -57,7 +57,7 @@ import {
     getPlannedOccupantsForCage,
     checkAnyAnimalBelongsToProject
 } from '../../utils/housingTransferHelpers';
-import { checkCageWeightLimit } from '../../utils/helpers';
+import { checkCageWeightLimit, canForceSubmit } from '../../utils/helpers';
 import { CageWeightResult } from '../../types/typings';
 
 interface HousingDataGridProps {
@@ -715,7 +715,15 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
                     if (!isExempt) {
                         const errorDetails: string[] = [];
                         if (weightResult.isOverWeight) {
-                            errorDetails.push(`Cage weight limit exceeded (Total Weight: ${weightResult.actualWeight} lbs, Allowed: ${weightResult.allowedWeight} lbs${weightResult.cageSqft ? `, Required SQFT: ${weightResult.requiredSqft}, Cage SQFT: ${weightResult.cageSqft}` : ''})`);
+                            const overAnimals = weightResult.perAnimalWeightCheck?.overWeightAnimals;
+                            const totalRequired = weightResult.requiredSqft;
+                            const cageAvailable = weightResult.cageSqft ?? 0;
+
+                            const details = overAnimals?.length
+                                ? `${overAnimals.length === 1 ? 'Animal' : 'Animals'} ${overAnimals.map(a => a.id).join(', ')} each require sqft exceeding available`
+                                : `Required sqft (${totalRequired}) exceeds cage capacity (${cageAvailable})`;
+
+                            errorDetails.push(`Cage space limit exceeded (${details}: Required ${totalRequired} sqft, Available ${cageAvailable} sqft)`);
                         }
                         if (weightResult.hasInsufficientHeight) {
                             errorDetails.push(`Cage height requirement not met (Required Height: ${weightResult.requiredHeight} in, Cage Height: ${weightResult.cageHeight} in)`);
@@ -724,29 +732,31 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
                         if (setFormErrors) {
                             setFormErrors([errorMsg]);
                         }
-                        if (isNoChange) {
-                            finalRow = {
-                                ...finalRow,
-                                destinationRoom: { value: null, label: '' },
-                                destinationCage: { value: '', label: '' }
-                            };
-                            setRowMetadata(prev => ({
-                                ...prev,
-                                [finalRow.id]: {
-                                    ...prev[finalRow.id],
-                                    cageOptions: [],
-                                    animalsInDestinationCage: []
-                                }
-                            }));
-                        } else {
-                            finalRow = {
-                                ...finalRow,
-                                destinationCage: { value: '', label: '' }
-                            };
+                        if (!canForceSubmit(user)) {
+                            if (isNoChange) {
+                                finalRow = {
+                                    ...finalRow,
+                                    destinationRoom: { value: null, label: '' },
+                                    destinationCage: { value: '', label: '' }
+                                };
+                                setRowMetadata(prev => ({
+                                    ...prev,
+                                    [finalRow.id]: {
+                                        ...prev[finalRow.id],
+                                        cageOptions: [],
+                                        animalsInDestinationCage: []
+                                    }
+                                }));
+                            } else {
+                                finalRow = {
+                                    ...finalRow,
+                                    destinationCage: { value: '', label: '' }
+                                };
+                            }
+                            updatedAnimals = animals.map((row) => (row.id === finalRow.id ? finalRow : row));
+                            onAnimalsChange(updatedAnimals);
+                            return finalRow;
                         }
-                        updatedAnimals = animals.map((row) => (row.id === finalRow.id ? finalRow : row));
-                        onAnimalsChange(updatedAnimals);
-                        return finalRow;
                     } else {
                         if (setFormErrors) {
                             setFormErrors([]);
@@ -794,7 +804,7 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
 
         onAnimalsChange(updatedAnimals);
         return finalRow;
-    }, [animals, allAnimals, onAnimalsChange, handleRoomChange, fetchAnimalsInCage, fetchProjectOptions, rowMetadata, roomLabel, setFormErrors]);
+    }, [animals, allAnimals, onAnimalsChange, handleRoomChange, fetchAnimalsInCage, fetchProjectOptions, rowMetadata, roomLabel, setFormErrors, user]);
 
     const getCellClassName = useCallback((params: GridCellParams<HousingTransferData>) => {
         const { field, value, row } = params;
@@ -964,6 +974,7 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
                     <AutoCompleteEditCell
                         {...params}
                         required={true}
+                        returnValueOnly={true}
                         options={metadata?.projectOptions || []}
                     />
                 );

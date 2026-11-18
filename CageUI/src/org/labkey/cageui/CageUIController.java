@@ -24,7 +24,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.labkey.api.action.Action;
 import org.labkey.api.action.ApiResponse;
 import org.labkey.api.action.ApiSimpleResponse;
 import org.labkey.api.action.MutatingApiAction;
@@ -47,7 +46,6 @@ import org.labkey.api.security.permissions.AdminPermission;
 import org.labkey.api.security.permissions.ReadPermission;
 import org.labkey.api.settings.AppProps;
 import org.labkey.api.util.JsonUtil;
-import org.labkey.api.view.ActionURL;
 import org.labkey.api.view.JspView;
 import org.labkey.api.view.NavTree;
 import org.labkey.cageui.action.AdoptionDataForm;
@@ -77,6 +75,7 @@ import org.labkey.cageui.model.SessionLog;
 import org.labkey.cageui.notification.CageUIHousingTransferNotification;
 import org.labkey.cageui.security.permissions.CageUIAdoptionsPermission;
 import org.labkey.cageui.security.permissions.CageUIAnimalEditorPermission;
+import org.labkey.cageui.security.permissions.CageUIForceSubmitPermission;
 import org.labkey.cageui.security.permissions.CageUILayoutEditorAccessPermission;
 import org.labkey.cageui.security.permissions.CageUIRoomCreatorPermission;
 import org.labkey.cageui.security.permissions.CageUIRoomModifierPermission;
@@ -396,6 +395,17 @@ public class CageUIController extends SpringActionController
 
         String prevFormLsid = null;
         String layoutChangeId = null;
+        boolean forceSubmit = false;
+
+        public boolean isForceSubmit()
+        {
+            return this.forceSubmit;
+        }
+
+        public void setForceSubmit(boolean forceSubmit)
+        {
+            this.forceSubmit = forceSubmit;
+        }
 
         public String getPrevFormLsid(){
             return this.prevFormLsid;
@@ -432,6 +442,10 @@ public class CageUIController extends SpringActionController
 
         public static HousingConditionRecordsForm populateHousingConditionsStream(ConditionCode[] conditions) {
             HousingConditionRecordsForm form = new HousingConditionRecordsForm();
+            if (conditions == null)
+            {
+                return form;
+            }
 
             // Group conditions by type
             Map<ConditionType, List<ConditionCode>> conditionsByType = Arrays.stream(conditions)
@@ -485,6 +499,11 @@ public class CageUIController extends SpringActionController
                 layoutChangeId = json.getString("layoutChangeId");
                 setLayoutChangeId(layoutChangeId);
             }
+            if (json.has("isForceSubmit")) {
+                setForceSubmit(json.getBoolean("isForceSubmit"));
+            } else if (json.has("forceSubmit")) {
+                setForceSubmit(json.getBoolean("forceSubmit"));
+            }
             ObjectMapper mapper = JsonUtil.createDefaultMapper();
             mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
@@ -505,6 +524,15 @@ public class CageUIController extends SpringActionController
         @Override
         public Object execute(SimpleApiJsonForm form, BindException errors) throws Exception
         {
+            if (isForceSubmit())
+            {
+                if (!getContainer().hasPermission(getUser(), CageUIForceSubmitPermission.class) && !getContainer().hasPermission(getUser(), AdminPermission.class))
+                {
+                    errors.reject(ERROR_MSG, "You do not have permission to force submit housing transfers.");
+                    return null;
+                }
+            }
+
             ApiSimpleResponse response = new ApiSimpleResponse();
             ArrayList<HousingForm> housingRecords = new ArrayList<>();
             ArrayList<HousingConditionRecordsForm> housingConditionRecords = new ArrayList<>();
@@ -528,28 +556,35 @@ public class CageUIController extends SpringActionController
 
                 if (isUpdate) {
                     HousingForm prevTransferRecord = CageUIManager.getPreviousHousingForm(getPrevFormLsid(), getUser(), getContainer());
-                    HousingConditionRecordsForm prevConditionRecordForm = CageUIManager.getPreviousHousingConditionRecordForm(prevTransferRecord.getCond(), getUser(), getContainer());
+                    HousingConditionRecordsForm prevConditionRecordForm = CageUIManager.getPreviousHousingConditionRecordForm(prevTransferRecord.getCondNew(), getUser(), getContainer());
                     if (prevTransferRecord == null) {
                         errors.reject(ERROR_MSG, "Previous housing form not found for lsid: " + getPrevFormLsid());
                         return null;
                     }
                     if (prevConditionRecordForm == null) {
-                        errors.reject(ERROR_MSG, "Previous housing condition record form not found for objectId: " + prevTransferRecord.getCond());
+                        errors.reject(ERROR_MSG, "Previous housing condition record form not found for objectId: " + prevTransferRecord.getCondNew());
                         return null;
                     }
                     taskId = prevTransferRecord.getTaskId();
                     newTransferRecord.setLsid(prevTransferRecord.getLsid());
-                    newTransferRecord.setCond(prevConditionRecordForm.getObjectId());
+                    newTransferRecord.setCondNew(prevConditionRecordForm.getObjectId());
                     newConditionRecord.setObjectId(prevConditionRecordForm.getObjectId());
                 } else {
                     String recordObjectId = UUID.randomUUID().toString();
                     newConditionRecord.setObjectId(recordObjectId);
-                    newTransferRecord.setCond(recordObjectId);
+                    newTransferRecord.setCondNew(recordObjectId);
                 }
 
                 newTransferRecord.setId(record.getId());
                 newTransferRecord.setTaskId(taskId);
-                newTransferRecord.setDate(Date.from(record.getInDate().atZone(ZoneId.systemDefault()).toInstant()));
+                if (record.getInDate() != null)
+                {
+                    newTransferRecord.setDate(Date.from(record.getInDate().atZone(ZoneId.systemDefault()).toInstant()));
+                }
+                else
+                {
+                    newTransferRecord.setDate(new Date());
+                }
                 if(record.getOutDate() != null){
                     newTransferRecord.setEndDate(Date.from(record.getOutDate().atZone(ZoneId.systemDefault()).toInstant()));
                 }
@@ -574,19 +609,19 @@ public class CageUIController extends SpringActionController
 
                 if (record.getDestinationRoom() != null && "No Change".equals(record.getDestinationRoom().getValue())) { // No change (animal stays same room and cage)
                     newTransferRecord.setRoom(record.getCurrentRoom() != null ? record.getCurrentRoom().getLabel() : null);
-                    newTransferRecord.setCage(record.getCurrentCage() != null ? record.getCurrentCage().getValue() : null);
+                    newTransferRecord.setCageNew(record.getCurrentCage() != null ? record.getCurrentCage().getValue() : null);
                     cageNumber = (record.getCurrentCage() != null ? record.getCurrentCage().getLabel() : null);
                 } else if (isSpecialHousing) { // Special housing
                     newTransferRecord.setRoom(record.getDestinationRoom() != null ? record.getDestinationRoom().getLabel() : null);
-                    newTransferRecord.setCage(null);
+                    newTransferRecord.setCageNew(null);
                     cageNumber = null;
                 }else if(inTransit){
                     newTransferRecord.setRoom(record.getDestinationRoom() != null ? record.getDestinationRoom().getLabel() : null);
-                    newTransferRecord.setCage(null);
+                    newTransferRecord.setCageNew(null);
                     cageNumber = null;
                 }else {
                     newTransferRecord.setRoom(record.getDestinationRoom() != null ? record.getDestinationRoom().getLabel() : null);
-                    newTransferRecord.setCage(record.getDestinationCage() != null ? record.getDestinationCage().getValue() : null);
+                    newTransferRecord.setCageNew(record.getDestinationCage() != null ? record.getDestinationCage().getValue() : null);
                     cageNumber = (record.getDestinationCage() != null ? record.getDestinationCage().getLabel() : null);
                 }
 
@@ -601,9 +636,7 @@ public class CageUIController extends SpringActionController
                 housingRecords.add(newTransferRecord);
                 if(newTransferRecord.getAlert()){
                     HousingNotification notif = new HousingNotification();
-                    String path = "/WNPRC/EHR/cageui-housingTransfer.view";
-                    String protocol = AppProps.getInstance().getBaseServerUrl();
-                    String url = protocol + path + "?taskid=" + taskId;
+
 
                     condLabel = (newConditionRecord.getCageCondition() == null ? "" : newConditionRecord.getCageCondition()) +
                             (newConditionRecord.getPairCondition() == null ? "" : newConditionRecord.getPairCondition()) +
@@ -612,16 +645,22 @@ public class CageUIController extends SpringActionController
                     notif.setCageNumber(cageNumber);
                     notif.setCondLabel(condLabel);
                     notif.setHousingRecord(newTransferRecord);
-                    notif.setUrl(url);
                     housingNotifs.add(notif);
                 }
 
             }
 
-            response = CageUIManager.get().submitHousingTransfer(housingRecords, housingConditionRecords, taskRecord, getUser(), getContainer(), getLayoutChangeId());
+
+            response = CageUIManager.get().submitHousingTransfer(housingRecords, housingConditionRecords, taskRecord, getUser(), getContainer(), getLayoutChangeId(), isForceSubmit());
 
             if(response.get("success").equals(true)){
                 if(!housingNotifs.isEmpty()){
+                    String path = "/WNPRC/EHR/cageui-housingTransfer.view";
+                    String protocol = AppProps.getInstance().getBaseServerUrl();
+                    for (HousingNotification notif : housingNotifs) {
+                        String url = protocol + path + "?lsid=" + notif.getHousingRecord().getLsid();
+                        notif.setUrl(url);
+                    }
                     CageUIHousingTransferNotification triggerNotif = new CageUIHousingTransferNotification(getContainer().getSourceModule(), housingNotifs);
                     triggerNotif.sendManually(getContainer(), getUser());
                 }

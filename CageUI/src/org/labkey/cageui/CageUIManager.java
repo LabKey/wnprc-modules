@@ -302,6 +302,10 @@ public class CageUIManager
         Helper function to submit the housing transfer
      */
     public ApiSimpleResponse submitHousingTransfer(ArrayList<HousingForm> housingRecords, ArrayList<HousingConditionRecordsForm> housingConditionRecords, Map<String, Object> taskRecord, User user, Container container, String layoutChangeId) throws Exception {
+        return submitHousingTransfer(housingRecords, housingConditionRecords, taskRecord, user, container, layoutChangeId, false);
+    }
+
+    public ApiSimpleResponse submitHousingTransfer(ArrayList<HousingForm> housingRecords, ArrayList<HousingConditionRecordsForm> housingConditionRecords, Map<String, Object> taskRecord, User user, Container container, String layoutChangeId, boolean isForceSubmit) throws Exception {
         BatchValidationException batchErrors = new BatchValidationException();
         ApiSimpleResponse response = new ApiSimpleResponse();
 
@@ -315,6 +319,9 @@ public class CageUIManager
         QueryUpdateService studyHousingQus = studyHousingTable.getUpdateService();
         QueryUpdateService cageUIHousingConditionQus = cageUIHousingConditionTable.getUpdateService();
         QueryUpdateService cageUIAllHistoryQus = cageUIAllHistoryTable.getUpdateService();
+
+        List<Map<String, Object>> insertedHousingRows;
+        List<Map<String, Object>> insertedTask = List.of();
 
         if (studyHousingQus == null)
         {
@@ -337,6 +344,10 @@ public class CageUIManager
         {
             List<Map<String, Object>> housingMapList = convertToMapList(housingRecords, "alert");
             List<Map<String, Object>> housingCodesMapList = convertToMapList(housingConditionRecords);
+            Map<String, Object> housingExtraContext = new HashMap<>();
+            housingExtraContext.put("housingRows", housingMapList);
+            housingExtraContext.put("isForceSubmit", isForceSubmit);
+            housingExtraContext.put("forceSubmit", isForceSubmit);
 
             if(layoutChangeId != null){
                 AllHistoryForm formToClose = getAllHistoryFromId(layoutChangeId);
@@ -351,7 +362,9 @@ public class CageUIManager
             }
 
             if (isUpdate) {
-                studyHousingQus.updateRows(user, container, housingMapList, null, batchErrors, null, null);
+                housingExtraContext.put("event", "update");
+
+                insertedHousingRows = studyHousingQus.updateRows(user, container, housingMapList, null, batchErrors, null, housingExtraContext);
                 if (!housingCodesMapList.isEmpty()) {
                     cageUIHousingConditionQus.updateRows(user, container, housingCodesMapList, null, batchErrors, null, null);
                 }
@@ -363,12 +376,12 @@ public class CageUIManager
                 {
                     throw new IllegalStateException(ehrTasksTable.getName() + " query update service");
                 }
-
-                studyHousingQus.insertRows(user, container, housingMapList, batchErrors, null, null);
+                housingExtraContext.put("event", "insert");
+                insertedHousingRows = studyHousingQus.insertRows(user, container, housingMapList, batchErrors, null, housingExtraContext);
                 if (!housingCodesMapList.isEmpty()) {
                     cageUIHousingConditionQus.insertRows(user, container, housingCodesMapList, batchErrors, null, null);
                 }
-                ehrTasksQus.insertRows(user, container, convertToMapList(taskRecord), batchErrors, null, null);
+                insertedTask = ehrTasksQus.insertRows(user, container, convertToMapList(taskRecord), batchErrors, null, null);
             }
 
             if (batchErrors.hasErrors())
@@ -377,6 +390,25 @@ public class CageUIManager
                 response.put("errors", batchErrors);
                 return response;
             }
+
+            // Map the generated LSIDs back into the HousingForm objects to use for notifications.
+            if (insertedHousingRows != null)
+            {
+                for (int i = 0; i < housingRecords.size(); i++)
+                {
+                    Map<String, Object> rowMap = insertedHousingRows.get(i);
+                    Object lsid = rowMap.get("lsid");
+                    if (lsid != null)
+                    {
+                        housingRecords.get(i).setLsid(lsid.toString());
+                    }
+                    // For the task we overwrite the previous tasks UUID with the tasks rowid for the notifications.
+                    if(insertedTask != null && !insertedTask.isEmpty() && insertedTask.get(0).get("taskid") != null){
+                        housingRecords.get(i).setTaskId(String.valueOf(insertedTask.get(0).get("rowid")));
+                    }
+                }
+            }
+
             tx.commit();
             response.put("success", true);
         }

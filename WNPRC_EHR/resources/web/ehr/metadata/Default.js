@@ -816,12 +816,8 @@ EHR.Metadata.registerMetadata('Default', {
                 //,allowBlank: false
             }
             ,cage: {
+                formEditorConfig: roomFilteredCageConfig('initialRoom'),
                 allowBlank: false
-            }
-            ,cond: {
-                allowBlank: false
-                ,shownInGrid: false
-                ,lookup:{ schemaName: 'ehr_lookups', queryName: 'housing_condition_codes', displayColumn: 'value', keyColumn: 'value'}
             }
             ,reason: {
                 shownInGrid: false,
@@ -2347,7 +2343,7 @@ EHR.Metadata.registerMetadata('Default', {
                         }
                     }
                 },
-                formEditorConfig: roomFilteredCageConfig('initialRoom')
+                formEditorConfig: roomFilteredCageConfig('room')
             },
             initialCond: {hidden: false}
         },
@@ -2411,10 +2407,6 @@ EHR.Metadata.registerMetadata('Default', {
             wdate: {shownInGrid: false},
             room: {shownInGrid: false},
             cage: {shownInGrid: false, formEditorConfig: roomFilteredCageConfig('room')},
-            cond: {
-                shownInGrid: false
-                ,lookup:{ schemaName: 'ehr_lookups', queryName: 'housing_condition_codes', displayColumn: 'value', keyColumn: 'value'}
-            },
             origin: {shownInGrid: false},
             estimated: {shownInGrid: false},
             conception: {shownInGrid: false}

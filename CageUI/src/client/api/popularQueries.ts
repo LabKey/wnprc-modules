@@ -172,7 +172,7 @@ export const fetchRack = async (objectId: string): Promise<RackData> => {
 export const findAnimalsInCage = async (cage: string): Promise<AnimalInCage[]> => {
     const config: Query.SelectRowsOptions = {
         schemaName: 'study',
-        queryName: 'demographicsCurLocationNew',
+        queryName: 'demographicsCurLocation',
         filterArray: [
             Filter.create('cage', cage, Filter.Types.EQUAL)]
     };

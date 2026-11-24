@@ -4,8 +4,8 @@
         <column name="date"/>
         <column name="enddate"/>
         <column name="room"/>
-        <column name="cage"/>
-        <column name="cond"/>
+        <column name="cageNew"/>
+        <column name="condNew"/>
         <column name="reason"/>
        <column name="duration">
            <properties>
@@ -21,6 +21,6 @@
    </filters>
    <sorts>
        <sort column="room/sort_order"/>
-       <sort column="cage"/>
+       <sort column="cageNew"/>
    </sorts>
 </customView>

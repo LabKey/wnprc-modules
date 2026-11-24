@@ -583,11 +583,6 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
             col5.setDescription("Contains more detailed summaries of the active assignments for each animal, including a breakdown between research, breeding, training, etc.");
             ds.addColumn(col5);
 
-            var housingColNew = getWrappedIdCol(us, ds, "curLocationNew", "demographicsCurLocationNew");
-            housingColNew.setLabel("Housing - Current - New");
-            housingColNew.setDescription("The CageUI Version that calculates the current housing location for each living animal.");
-            ds.addColumn(housingColNew);
-
             BaseColumnInfo col10 = getWrappedIdCol(us, ds, "DaysAlone", "demographicsDaysAlone");
             col10.setLabel("Days Alone");
             col10.setDescription("Calculates the total number of days each animal has been single housed, if applicable.");

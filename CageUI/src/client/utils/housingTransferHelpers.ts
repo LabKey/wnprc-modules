@@ -361,7 +361,7 @@ export const createHousingFormFromTaskId = async (taskId: string): Promise<Recor
         try {
             const config: Query.SelectRowsOptions = {
                 schemaName: 'study',
-                queryName: 'demographicsCurLocationNew',
+                queryName: 'demographicsCurLocation',
                 columns: ['id', 'room', 'room/rowid', 'cage', 'cage/cage_number'],
                 filterArray: [Filter.create('id', animalIds, Filter.Types.IN)]
             };

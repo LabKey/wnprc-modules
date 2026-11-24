@@ -75,7 +75,7 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
         if (selectedAnimals && selectedAnimals.length > 0) {
             const config: Query.SelectRowsOptions = {
                 schemaName: 'study',
-                queryName: 'demographicsCurLocationNew',
+                queryName: 'demographicsCurLocation',
                 columns: ['id', 'room', 'room/rowid', 'cage', 'cage/cage_number'],
                 filterArray: [Filter.create('id', selectedAnimals, Filter.Types.IN)]
             };
@@ -157,7 +157,7 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
     useEffect(() => {
         const config: Query.SelectRowsOptions = {
             schemaName: 'study',
-            queryName: 'demographicsCurLocationNew',
+            queryName: 'demographicsCurLocation',
             columns: ['id', 'room', 'room/rowid', 'cage', 'cage/cage_number'],
         };
 
@@ -260,7 +260,7 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
     const handleAnimalsFound = useCallback((room: string, cage: Option<string>, foundAnimals: HousingTransferData[], triggeredBy: string) => {
         const config: Query.SelectRowsOptions = {
             schemaName: 'study',
-            queryName: 'demographicsCurLocationNew',
+            queryName: 'demographicsCurLocation',
             columns: ['id', 'room', 'room/rowid', 'cage', 'cage/cage_number'],
             filterArray: [Filter.create('id', foundAnimals.map(a => a.id), Filter.Types.IN)]
         };

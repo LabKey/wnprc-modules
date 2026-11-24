@@ -6,8 +6,6 @@ on the labkey server UI and not through code.
 
 1. Create housing_test table
    1. Ensure permissions are copied from the original housing table as well
-   2. cage and cond fields will be named cageOld and condOld. The new fields will replace them. If anything breaks because
-      of this we will need to fix it. Then when we make the switch to the real housing table all we have to do is rename + add the new cage and cond fields
 2. Update old housing condition code PC to PCP
 
 Run this script to update the old housing condition code pc to pcp.
@@ -617,12 +615,13 @@ Run this script to update the old housing condition code pc to pcp.
     });
 </script>
 ```
+8. Recreate the ActiveHousing snapshot. Delete the old table in the dataset and recreate with the updated query activeHousingQuery.sql that is included.
 
 # Phase 2
 
 After the inital testing period we will get rid of the housing_test table and sync everything up to the housing table.
 
-1. Add cage and cond to demographics, housing, rename old ones to cageOld, condOld.
+1. Add cageNew and condNew to demographics, housing.
 
 2. Run this script to sync up the housing table cages.
 ```
@@ -636,7 +635,7 @@ After the inital testing period we will get rid of the housing_test table and sy
         LABKEY.Query.selectRows({
             schemaName: 'study',
             queryName: 'housing',
-            columns: 'room,cageOld,lsid,cage', // ensure cageOld is selected
+            columns: 'room,cageNew,lsid,cage',
             filterArray: [LABKEY.Filter.create('enddate', null, LABKEY.Filter.Types.ISBLANK)],
             success: function(housingData) {
                 housingData = housingData || {};
@@ -661,13 +660,13 @@ After the inital testing period we will get rid of the housing_test table and sy
                         // Prepare rows to update
                         let rowsToUpdate = [];
                         for (let h of housingData.rows) {
-                            let key = h.room + '|' + parseInt(h.cageOld);
+                            let key = h.room + '|' + parseInt(h.cage);
                             let newCageObjId = cageLookup[key];
 
                             if (newCageObjId) {
                                 rowsToUpdate.push({
                                     lsid: h.lsid,
-                                    cage: newCageObjId
+                                    cageNew: newCageObjId
                                 });
                             }
                         }
@@ -701,8 +700,8 @@ After the inital testing period we will get rid of the housing_test table and sy
                                 $('<tr/>')
                                     .append($('<td/>').text(i + 1))
                                     .append($('<td/>').text(origRow ? origRow.room : 'N/A'))
-                                    .append($('<td/>').text(origRow ? origRow.cageOld : 'N/A'))
-                                    .append($('<td/>').text(row.cage))
+                                    .append($('<td/>').text(origRow ? origRow.cage : 'N/A'))
+                                    .append($('<td/>').text(row.cageNew))
                             );
                         }
                         $content.find('table').append($tbody);
@@ -761,3 +760,4 @@ After the inital testing period we will get rid of the housing_test table and sy
     });
 </script>
 ```
+Run this script to fill in condNew.

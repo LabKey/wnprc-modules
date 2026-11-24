@@ -49,9 +49,15 @@
                         </fk>
                     </column>
                     <column columnName="cage">
-                        <!--<nullable>false</nullable>-->
+                        <shownInInsertView>false</shownInInsertView>
                         <columnTitle>Cage</columnTitle>
-                        <url>/EHR/cageDetails.view?
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+                        </fk>
+                        <url>/wnprc_ehr/cageDetails.view?
                             room=${room}&amp;
                             cage=${cage}&amp;
                         </url>
@@ -60,9 +66,10 @@
                         <nullable>true</nullable>
                         <columnTitle>Condition</columnTitle>
                         <fk>
-                            <fkDbSchema>ehr_lookups</fkDbSchema>
-                            <fkTable>housing_condition_codes</fkTable>
-                            <fkColumnName>value</fkColumnName>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>housing_condition_records</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>final_condition</fkDisplayColumnName>
                         </fk>
                     </column>
                     <column columnName="reason">

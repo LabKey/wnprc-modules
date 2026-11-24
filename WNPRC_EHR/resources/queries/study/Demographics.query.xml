@@ -150,7 +150,7 @@
                             <fkColumnName>room</fkColumnName>
                         </fk>
                     </column>
-                    <column columnName="cageOld">
+                    <column columnName="cage">
                         <isHidden>true</isHidden>
                         <shownInInsertView>false</shownInInsertView>
                         <columnTitle>Cage Old</columnTitle>
@@ -159,7 +159,7 @@
                             cage=${cageOld}&amp;
                         </url>
                     </column>
-                    <column columnName="cage">
+                    <column columnName="cageNew">
                         <isHidden>true</isHidden>
                         <shownInInsertView>false</shownInInsertView>
                         <columnTitle>Cage</columnTitle>
@@ -174,7 +174,7 @@
                             cage=${cage}&amp;
                         </url>
                     </column>
-                    <column columnName="condOld">
+                    <column columnName="cond">
                         <isHidden>true</isHidden>
                         <shownInInsertView>false</shownInInsertView>
                         <displayWidth>30</displayWidth>
@@ -185,7 +185,7 @@
                             <fkColumnName>value</fkColumnName>
                         </fk>
                     </column>
-                    <column columnName="cond">
+                    <column columnName="condNew">
                         <isHidden>true</isHidden>
                         <shownInInsertView>false</shownInInsertView>
                         <displayWidth>30</displayWidth>

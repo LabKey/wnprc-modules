@@ -173,6 +173,7 @@ export const findAnimalsInCage = async (cage: string): Promise<AnimalInCage[]> =
     const config: Query.SelectRowsOptions = {
         schemaName: 'study',
         queryName: 'demographicsCurLocation',
+        columns: ['id'],
         filterArray: [
             Filter.create('cage', cage, Filter.Types.EQUAL)]
     };
@@ -183,7 +184,7 @@ export const findAnimalsInCage = async (cage: string): Promise<AnimalInCage[]> =
         if (res.rows.length > 0) {
             res.rows.forEach(r => {
                 animalsInCage.push({
-                    id: r.id,
+                    id: r.Id,
                 })
             });
         }

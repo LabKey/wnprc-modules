@@ -647,7 +647,7 @@ exports.init = function (EHR) {
                 "h.qcstate.publicdata = true ";
 
         if (row.cage)
-            sql += " AND h.cage='" + row.cage + "'";
+            sql += " AND h.cageNew='" + row.cage + "'";
         return sql;
     }
 

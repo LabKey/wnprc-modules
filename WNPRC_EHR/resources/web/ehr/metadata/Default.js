@@ -1717,8 +1717,8 @@ EHR.Metadata.registerMetadata('Default', {
             }
         },
         cage_observations: {
-            cage: {
-                formEditorConfig: roomFilteredCageConfig('room')
+            cageNew: {
+                formEditorConfig: roomFilteredCageConfig('room'),
             },
             date: {
                 parentConfig: false,
@@ -2158,7 +2158,17 @@ EHR.Metadata.registerMetadata('Default', {
             }
             ,CageAtTime: {
                 hidden: true,
-                formEditorConfig: roomFilteredCageConfig('room')
+                editorConfig: {
+                    listeners: {
+                        change: function(field, val){
+                            if(val && !isNaN(val)){
+                                var newVal = EHR.Utils.padDigits(val, 4);
+                                if(val != newVal)
+                                    field.setValue(newVal);
+                            }
+                        }
+                    }
+                }
             }
             ,feces: {
                 shownInGrid: true,
@@ -2342,8 +2352,7 @@ EHR.Metadata.registerMetadata('Default', {
                             field.setRawValue(pd + displayVal);
                         }
                     }
-                },
-                formEditorConfig: roomFilteredCageConfig('room')
+                }
             },
             initialCond: {hidden: false}
         },

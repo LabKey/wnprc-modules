@@ -69,7 +69,12 @@ import * as React from 'react';
 import { MutableRefObject } from 'react';
 import { Security } from '@labkey/api';
 import { CELL_SIZE } from './constants';
-import { fetchCage, fetchCageHistory, fetchGhostCage, fetchRack, findAnimalsInCage } from '../api/popularQueries';
+import {
+    fetchGhostCagesBatch,
+    fetchRealCagingMetadataBatch,
+    findAnimalsInCagesBatch,
+    RealCageMetadata
+} from '../api/popularQueries';
 import { ConnectedCage, ConnectedRack } from '../types/homeTypes';
 
 
@@ -131,23 +136,69 @@ export const canPlaceObject = (user: Security.GetUserPermissionsResponse, itemTy
 
 
 
-export const processRealLayoutHistory = async (data: LayoutHistoryData[]): Promise<{
+export const processRealLayoutHistory = async (
+    data: LayoutHistoryData[],
+    abortSignal?: AbortSignal
+): Promise<{
     fulfilled: FullObjectHistoryData[];
     rejected: PromiseRejectedResult[]
 }> => {
+    const fulfilled: FullObjectHistoryData[] = [];
+    const rejected: PromiseRejectedResult[] = [];
 
-    const processItem = async (item: LayoutHistoryData): Promise<FullObjectHistoryData> => {
+    const ghostIds: string[] = [];
+    const realCageIds: string[] = [];
+    const historyIds = new Set<string>();
+
+    data.forEach(item => {
         if (item.cage === null) {
-            return {
+            return;
+        }
+        if (item.objectType === RackTypes.GhostCage) {
+            ghostIds.push(item.cage);
+        } else {
+            realCageIds.push(item.cage);
+            if (item.historyId) {
+                historyIds.add(item.historyId);
+            }
+        }
+    });
+
+    const realMetaByHistory = new Map<string, Map<string, RealCageMetadata>>();
+    const realMetaPromise = Promise.all(
+        Array.from(historyIds).map(async (hId) => {
+            const metaMap = await fetchRealCagingMetadataBatch(hId, abortSignal);
+            realMetaByHistory.set(hId, metaMap);
+        })
+    );
+    const ghostPromise = ghostIds.length > 0
+        ? fetchGhostCagesBatch(ghostIds, abortSignal)
+        : Promise.resolve(new Map<string, GhostCageData>());
+    const animalsPromise = realCageIds.length > 0
+        ? findAnimalsInCagesBatch(realCageIds, abortSignal)
+        : Promise.resolve(new Map<string, AnimalInCage[]>());
+
+    const [, ghostMap, animalsMap] = await Promise.all([realMetaPromise, ghostPromise, animalsPromise]);
+
+    for (const item of data) {
+        if (item.cage === null) {
+            fulfilled.push({
                 isGhost: false,
                 extraContext: item.extraContext,
                 objectType: item.objectType,
                 xCoord: item.xCoord,
                 yCoord: item.yCoord
-            };
-        }else if(item.objectType === RackTypes.GhostCage){
-            const ghostCage: GhostCageData = await fetchGhostCage(item.cage);
-            return {
+            });
+        } else if (item.objectType === RackTypes.GhostCage) {
+            const ghostCage = ghostMap.get(item.cage);
+            if (!ghostCage) {
+                rejected.push({
+                    status: 'rejected',
+                    reason: new Error(`Error fetching ghost cage data for ${item.cage}`)
+                });
+                continue;
+            }
+            fulfilled.push({
                 isGhost: true,
                 extraContext: item.extraContext,
                 objectType: item.objectType,
@@ -156,42 +207,33 @@ export const processRealLayoutHistory = async (data: LayoutHistoryData[]): Promi
                 rackGroup: ghostCage.rackGroup,
                 groupRotation: ghostCage.groupRotation,
                 cage: ghostCage
-            };
+            });
         } else {
-            const cageHistory: CageHistoryData = await fetchCageHistory(item.historyId, item.cage);
-            const cageData: CageData = await fetchCage(cageHistory.cage);
-            const rackData: RackData = await fetchRack(cageData.rack);
-            const animalData: AnimalInCage[] = await findAnimalsInCage(cageData.objectId);
-            return {
+            const meta = realMetaByHistory.get(item.historyId)?.get(item.cage);
+            if (!meta) {
+                rejected.push({
+                    status: 'rejected',
+                    reason: new Error(`Error fetching cage history/caging data for ${item.cage}`)
+                });
+                continue;
+            }
+            const animalData = animalsMap.get(meta.cageData.objectId) || [];
+            fulfilled.push({
                 isGhost: false,
                 extraContext: item.extraContext,
                 objectType: item.objectType,
                 xCoord: item.xCoord,
                 yCoord: item.yCoord,
-                rackGroup: cageHistory.rackGroup,
-                groupRotation: cageHistory.groupRotation,
-                rack: rackData,
-                cage: {cageHistory: cageHistory, cageData: cageData},
+                rackGroup: meta.cageHistory.rackGroup,
+                groupRotation: meta.cageHistory.groupRotation,
+                rack: meta.rackData,
+                cage: { cageHistory: meta.cageHistory, cageData: meta.cageData },
                 animals: animalData
-            };
+            });
         }
-    };
+    }
 
-    const promises = data.map(async (item) => processItem(item));
-    const results = await Promise.allSettled(promises);
-
-    const fulfilled: FullObjectHistoryData[] = [];
-    const rejected: PromiseRejectedResult[] = [];
-
-    results.forEach(result => {
-        if (result.status === 'fulfilled') {
-            fulfilled.push(result.value);
-        } else {
-            rejected.push(result);
-        }
-    });
-
-    return {fulfilled, rejected};
+    return { fulfilled, rejected };
 };
 
 

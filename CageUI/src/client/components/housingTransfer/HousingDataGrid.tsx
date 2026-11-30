@@ -39,7 +39,7 @@ import { labkeyActionSelectWithPromise } from '../../api/labkeyActions';
 import { Option } from '@labkey/components';
 import { Filter, Query, Security } from '@labkey/api';
 import { dateTimeColumnType } from '../DateTimeGridField';
-import { fetchConditionCodes, findAnimalsInCage } from '../../api/popularQueries';
+import { fetchConditionCodes, findAnimalsInCage, findAnimalsInCagesBatch } from '../../api/popularQueries';
 import { canEditConditionPermission } from '../../utils/homeHelpers';
 import { AutoCompleteEditCell } from '../AutoCompleteEditCell';
 import {
@@ -50,6 +50,7 @@ import {
     infantInDestination,
     checkIsAdopted, checkIsMale, getSocialCode, checkIsMotherInDest, checkIsFatherInDest, checkIsAdoptedMotherInDest,
     checkIsAdoptedFatherInDest,
+    computePlannedOccupantsFromPhysical,
     getEffectiveCageId,
     getEffectiveRoomName,
     getEffectiveCageLabel,
@@ -195,52 +196,72 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
         onAnimalsChange(updatedAnimals);
     }, [animals, onAnimalsChange]);
 
-    const fetchProjectOptions = useCallback(async (animalId: string) => {
+    const fetchProjectOptionsBatch = useCallback(async (animalIds: string[]) => {
+        const uniqueIds = Array.from(new Set(animalIds.filter(Boolean)));
+        if (uniqueIds.length === 0) return;
+
         const config: Query.SelectRowsOptions = {
             schemaName: 'study',
             queryName: 'ActiveAssignments',
-            columns: ['project', 'project/displayName'],
-            filterArray: [Filter.create('Id', animalId, Filter.Types.EQUALS)]
+            method: 'POST',
+            columns: ['Id', 'project', 'project/displayName'],
+            filterArray: [Filter.create('Id', uniqueIds, Filter.Types.IN)]
         };
 
         try {
             const result = await labkeyActionSelectWithPromise(config);
-            const projectOptions: Option<string>[] = result.rows.map(row => ({
-                label: row['project/displayName'] || row.project.toString(),
-                value: row.project.toString()
-            }));
+            const optionsById = new Map<string, Option<string>[]>();
+            uniqueIds.forEach(id => optionsById.set(id, []));
 
-            // default projectOptions, every animal has these.
-            projectOptions.push({
-                label: "300901",
-                value: "00300901"
-            },
-                {
-                    label: "400901",
-                    value: "00400901"
+            if (result?.rows?.length) {
+                result.rows.forEach((row: any) => {
+                    const rowId = row.Id || row.id;
+                    if (!rowId) return;
+                    const list = optionsById.get(rowId) || [];
+                    list.push({
+                        label: row['project/displayName'] || row.project.toString(),
+                        value: row.project.toString()
+                    });
+                    optionsById.set(rowId, list);
                 });
+            }
 
-            setRowMetadata(prev => ({
-                ...prev,
-                [animalId]: {
-                    ...prev[animalId],
-                    projectOptions
-                }
-            }));
+            setRowMetadata(prev => {
+                const next = { ...prev };
+                uniqueIds.forEach(id => {
+                    const projectOptions = [
+                        ...(optionsById.get(id) || []),
+                        { label: "300901", value: "00300901" },
+                        { label: "400901", value: "00400901" }
+                    ];
+                    next[id] = {
+                        ...next[id],
+                        projectOptions
+                    };
+                });
+                return next;
+            });
         } catch (err) {
-            console.error('Error fetching project options:', err);
+            console.error('Error fetching project options batch:', err);
         }
     }, []);
 
+    const fetchProjectOptions = useCallback((animalId: string) => {
+        return fetchProjectOptionsBatch([animalId]);
+    }, [fetchProjectOptionsBatch]);
+
     useEffect(() => {
-        animals.forEach(animal => {
-            if (animal.reasonForMove.find(r => r.value === 'Breeding')) {
-                if (!rowMetadata[animal.id]?.projectOptions) {
-                    fetchProjectOptions(animal.id);
-                }
-            }
-        });
-    }, [animals, fetchProjectOptions]);
+        const missingIds = animals
+            .filter(animal =>
+                animal.reasonForMove.find(r => r.value === 'Breeding') &&
+                !rowMetadata[animal.id]?.projectOptions
+            )
+            .map(animal => animal.id);
+
+        if (missingIds.length > 0) {
+            fetchProjectOptionsBatch(missingIds);
+        }
+    }, [animals, fetchProjectOptionsBatch, rowMetadata]);
 
     useEffect(() => {
         const roomsToFetch = new Set<string>();
@@ -257,35 +278,49 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
 
         if (roomsToFetch.size === 0) return;
 
-        roomsToFetch.forEach(room => {
-            const config: Query.SelectRowsOptions = {
-                schemaName: 'cageui',
-                queryName: 'cagesInRoom',
-                columns: ['room', 'rack_object_id', 'rackid', 'cage_object_id', 'cage_number'],
-                filterArray: [Filter.create('room', room, Filter.Types.EQUALS)]
-            };
+        const roomList = Array.from(roomsToFetch);
+        const config: Query.SelectRowsOptions = {
+            schemaName: 'cageui',
+            queryName: 'cagesInRoom',
+            method: 'POST',
+            columns: ['room', 'rack_object_id', 'rackid', 'cage_object_id', 'cage_number'],
+            filterArray: [Filter.create('room', roomList, Filter.Types.IN)]
+        };
 
-            labkeyActionSelectWithPromise(config).then(result => {
-                const cageOptions = result.rows.map(row => ({
-                    label: row.cage_number.toString(),
-                    value: row.cage_object_id
-                })).sort((a, b) => Number(a.label) - Number(b.label));
+        labkeyActionSelectWithPromise(config).then(result => {
+            const cageOptionsByRoom = new Map<string, Option<string>[]>();
+            roomList.forEach(r => cageOptionsByRoom.set(r, []));
 
-                setRowMetadata(prev => {
-                    const next = { ...prev };
-                    animals.forEach(animal => {
-                        if (animal.destinationRoom?.label === room && (!next[animal.id]?.cageOptions || next[animal.id]?.cageOptions.length === 0)) {
-                            next[animal.id] = {
-                                ...next[animal.id],
-                                cageOptions
-                            };
-                        }
+            if (result?.rows?.length) {
+                result.rows.forEach((row: any) => {
+                    const list = cageOptionsByRoom.get(row.room) || [];
+                    list.push({
+                        label: row.cage_number.toString(),
+                        value: row.cage_object_id
                     });
-                    return next;
+                    cageOptionsByRoom.set(row.room, list);
                 });
-            }).catch(err => {
-                console.error('Error fetching cage options for room ' + room, err);
+            }
+
+            cageOptionsByRoom.forEach((opts, r) => {
+                opts.sort((a, b) => Number(a.label) - Number(b.label));
             });
+
+            setRowMetadata(prev => {
+                const next = { ...prev };
+                animals.forEach(animal => {
+                    const room = animal.destinationRoom?.label;
+                    if (room && cageOptionsByRoom.has(room) && (!next[animal.id]?.cageOptions || next[animal.id]?.cageOptions.length === 0)) {
+                        next[animal.id] = {
+                            ...next[animal.id],
+                            cageOptions: cageOptionsByRoom.get(room)
+                        };
+                    }
+                });
+                return next;
+            });
+        }).catch(err => {
+            console.error('Error fetching cage options for rooms:', err);
         });
     }, [animals, isSpecialHousing, isInTransit, rowMetadata]);
 
@@ -407,9 +442,14 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
             if (orig) affectedCageIds.add(orig);
         });
 
-        // For each affected cage, calculate the TRUE set of future occupants
-        for (const cageId of affectedCageIds) {
-            cageGroups[cageId] = await getPlannedOccupantsForCage(cageId, allAnimals);
+        // For each affected cage, calculate the TRUE set of future occupants in one batched query
+        const affectedCageList = Array.from(affectedCageIds);
+        if (affectedCageList.length > 0) {
+            const physicalAnimalsMap = await findAnimalsInCagesBatch(affectedCageList);
+            affectedCageList.forEach(cageId => {
+                const physicalIds = (physicalAnimalsMap.get(cageId) || []).map(a => a.id);
+                cageGroups[cageId] = computePlannedOccupantsFromPhysical(cageId, physicalIds, allAnimals);
+            });
         }
 
         const updatedAnimals = await Promise.all(currentAnimals.map(async (a) => {

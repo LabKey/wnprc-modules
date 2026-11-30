@@ -46,6 +46,7 @@ export const CageViewContent: FC = () => {
         };
 
         labkeyActionSelectWithPromise(opts).then(res => {
+            let prefetchedDims: { sqft: number | null; height: number | null } | undefined;
             if (res.rowCount === 1) {
                 const cage = res.rows[0];
                 setCageDimensions({
@@ -54,13 +55,15 @@ export const CageViewContent: FC = () => {
                     height: cage.height,
                     sqft: cage.sqft,
                 });
+                prefetchedDims = {
+                    sqft: cage.sqft !== null && cage.sqft !== undefined ? parseFloat(cage.sqft) : null,
+                    height: cage.height !== null && cage.height !== undefined ? parseFloat(cage.height) : null,
+                };
             }
-        });
-
-        checkCageWeightLimit(selectedLocalRoom.name, selectedCage.objectId).then(r => {
+            checkCageWeightLimit(selectedLocalRoom.name, selectedCage.objectId, undefined, undefined, prefetchedDims).then(r => {
                 setCageWeights(r);
-            }
-        );
+            });
+        });
 
     }, [selectedCage]);
 

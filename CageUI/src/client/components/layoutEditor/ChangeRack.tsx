@@ -19,6 +19,7 @@
 import React, { FC, useEffect, useState } from 'react';
 import Select from 'react-select';
 import { labkeyActionSelectWithPromise } from '../../api/labkeyActions';
+import { fetchRackTypes } from '../../api/popularQueries';
 import { Button } from 'react-bootstrap';
 import { CreateRackPopup } from './CreateRackPopup';
 import { useLayoutEditorContext } from '../../context/LayoutEditorContextManager';
@@ -62,19 +63,14 @@ export const ChangeRack: FC<ChangeRackProps> = (props) => {
                 columns: ['rackid', 'rack_type', 'rowid', 'objectid', 'room'],
                 filterArray: [Filter.create('room', null, Filter.Types.ISBLANK)]
             };
-            const rackTypesConfig: Query.SelectRowsOptions = {
-                schemaName: 'cageui',
-                queryName: 'rack_types',
-                columns: ['displayName', 'rowid', 'type', 'manufacturer/title', 'manufacturer/value', 'size', 'stationary'],
-            };
             const rackPromise = labkeyActionSelectWithPromise(optConfig);
-            const rackTypesPromise = labkeyActionSelectWithPromise(rackTypesConfig);
+            const rackTypesPromise = fetchRackTypes();
 
-            Promise.all([rackPromise, rackTypesPromise]).then(([rackResult, rackTypesResult]) => {
+            Promise.all([rackPromise, rackTypesPromise]).then(([rackResult, rackTypesRows]) => {
                 const tmp: RackChangeOption[] = [];
                 if (rackResult.rows.length > 0) {
                     for (const row of rackResult.rows) {
-                        const rackType: UnitType = rackTypesResult.rows.find(r => r.rowid === parseInt(row.rack_type));
+                        const rackType: UnitType = rackTypesRows.find(r => r.rowid === parseInt(row.rack_type));
                         tmp.push({
                             label: `${row.rackid} - ${rackType.displayName}`,
                             value: {

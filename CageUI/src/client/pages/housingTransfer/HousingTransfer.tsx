@@ -26,7 +26,7 @@ import { ActionURL, Security } from '@labkey/api';
 import { HousingForm } from '../../components/housingTransfer/HousingForm';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { findAnimalsInCage } from '../../api/popularQueries';
+import { findAnimalsInCagesBatch } from '../../api/popularQueries';
 import { HousingTransferData } from '../../types/housingFormTypes';
 import { createHousingFormFromTaskId, createPrevHousingForm } from '../../utils/housingTransferHelpers';
 import { LayoutErrors } from '../../components/LayoutErrors';
@@ -102,28 +102,21 @@ export const HousingTransfer: FC = () => {
         }
         else if (firstRoom && firstCages) {
             setIsLoading(true);
-            const allInitialAnimals: string[] = [];
-            const newErrors: string[] = [];
-            const promises = firstCages.map(cage => findAnimalsInCage(cage));
-            
-            Promise.allSettled(promises).then(res => {
-                res.forEach((result, idx) => {
-                    if (result.status === 'fulfilled') {
-                        allInitialAnimals.push(...result.value.flatMap(animal => animal.id));
-                    } else {
-                        const errMsg = result.reason?.message || `Error fetching animal data in cage ${firstCages[idx]}`;
-                        newErrors.push(errMsg);
-                    }
-                });
-
-                if (newErrors.length > 0) {
-                    setErrors(newErrors);
-                } else {
+            findAnimalsInCagesBatch(firstCages)
+                .then(animalsMap => {
+                    const allInitialAnimals: string[] = [];
+                    firstCages.forEach(cage => {
+                        const animals = animalsMap.get(cage) || [];
+                        allInitialAnimals.push(...animals.map(animal => animal.id));
+                    });
                     setSelectedAnimals(allInitialAnimals);
                     setFirstRoom(firstRoom);
-                }
-                setIsLoading(false);
-            });
+                    setIsLoading(false);
+                })
+                .catch(err => {
+                    setErrors([err?.message || 'Error fetching animal data in cages']);
+                    setIsLoading(false);
+                });
         }
     }, []);
 

@@ -338,6 +338,7 @@ export interface AllHistoryData {
 
 export interface AnimalInCage {
     id: string;
+    remark: string;
 }
 
 export interface FullObjectHistoryData {

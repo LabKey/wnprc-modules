@@ -27,6 +27,7 @@ import { SubViewContent } from '../SubViewContent';
 import { CageDetails } from './CageDetails';
 import { getCageNumDisplay } from '../../../utils/homeHelpers';
 import { checkCageWeightLimit } from '../../../utils/helpers';
+import { CageAnimalNotes } from './CageAnimalNotes';
 
 export const CageViewContent: FC = () => {
     const {selectedCage, selectedLocalRoom, selectedRack} = useHomeNavigationContext();
@@ -40,6 +41,7 @@ export const CageViewContent: FC = () => {
         const opts = {
             schemaName: 'cageui',
             queryName: 'cages',
+            columns: ['length', 'width', 'height', 'sqft'],
             filterArray: [Filter.create('objectid', selectedCage.objectId, Filter.Types.EQUAL)]
         };
 
@@ -65,8 +67,7 @@ export const CageViewContent: FC = () => {
 
     return (
         selectedCage &&
-        <div className={'room-view-container'}
-             key={'layout-' + selectedLocalRoom + '-rack-' + selectedRack.itemId + '-' + selectedCage.cageNum}>
+        <div className={'room-view-container'}>
             <div className={'room-view-title'}>
                 <span>
                     {getCageNumDisplay(selectedCage.cageNum)}
@@ -79,8 +80,12 @@ export const CageViewContent: FC = () => {
                             cageWeights={cageWeights}
                             cageDimensions={cageDimensions}
                         />
-                    }
-                    ]}
+                    }, {
+                        name: 'Animals',
+                        children: <CageAnimalNotes
+                            cage={selectedCage}
+                        />
+                    }]}
             />
         </div>
     );

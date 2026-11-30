@@ -123,11 +123,11 @@ export const RoomLayout: FC<RoomLayoutProps> = (props) => {
                 returnUrl: window.location.href
             }));
             setIsSaving(false);
-            navigateTo({selected: 'Room', room: selectedLocalRoom.name});
+            navigateTo({selected: 'Room', room: selectedLocalRoom.name}, true);
         }else if (res.success) {
             // succssesful save
             setIsSaving(false);
-            navigateTo({selected: 'Room', room: selectedLocalRoom.name});
+            navigateTo({selected: 'Room', room: selectedLocalRoom.name}, true);
         } else {
             if (res?.reason) {
                 setShowLayoutErrors(res.reason);

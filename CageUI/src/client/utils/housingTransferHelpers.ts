@@ -90,15 +90,30 @@ export const checkIsInfant = async (id: string): Promise<boolean> => {
 }
 
 export const infantInDestination = async (ids: string[]): Promise<string | null> => {
-
-    for (const id of ids) {
-        if (await checkIsInfant(id)) {
-            return id;
-        }
+    const uniqueIds = Array.from(new Set((ids || []).filter(Boolean)));
+    if (uniqueIds.length === 0) {
+        return null;
     }
 
-    return null;
-}
+    const config: Query.SelectRowsOptions = {
+        schemaName: 'cageui',
+        queryName: 'demographicsInfants',
+        method: 'POST',
+        columns: ['Id', 'isInfant'],
+        filterArray: [
+            Filter.create('Id', uniqueIds, Filter.Types.IN)
+        ]
+    };
+
+    try {
+        const res = await labkeyActionSelectWithPromise(config);
+        const infantRow = res?.rows?.find((row: any) => row.isInfant);
+        return infantRow ? (infantRow.Id || infantRow.id || null) : null;
+    } catch (e) {
+        console.error('Error fetching infant statuses:', e);
+        return null;
+    }
+};
 
 export const checkIsAdopted = async (parentId: string, infantId: string): Promise<boolean> => {
     const config: Query.SelectRowsOptions = {
@@ -450,42 +465,55 @@ export const getOriginalCageId = (animal: HousingTransferData): string | null =>
     return animal?.currentCage?.value || null;
 };
 
-export const getPlannedOccupantsForCage = async (
+export const computePlannedOccupantsFromPhysical = (
     cageId: string,
+    physicalAnimalIds: string[],
     allAnimals: HousingTransferData[],
     candidateAnimalId?: string
-): Promise<string[]> => {
-    // 1. Physical occupants currently in cage
-    const physicalAnimals = await findAnimalsInCage(cageId);
-    let occupants = physicalAnimals.map(a => a.id);
+): string[] => {
+    let occupants = [...physicalAnimalIds];
 
-    // 2. Remove any moving away from this cage
-    const leavingAnimals = allAnimals.filter(a => {
-        const orig = getOriginalCageId(a);
-        const dest = getEffectiveCageId(a);
-        return orig === cageId && dest !== cageId;
-    });
-    const leavingIds = new Set(leavingAnimals.map(a => a.id));
+    // Remove any moving away from this cage
+    const leavingIds = new Set(
+        allAnimals
+            .filter(a => {
+                const orig = getOriginalCageId(a);
+                const dest = getEffectiveCageId(a);
+                return orig === cageId && dest !== cageId;
+            })
+            .map(a => a.id)
+    );
     occupants = occupants.filter(id => !leavingIds.has(id));
 
-    // 3. Add any moving into this cage
-    const enteringAnimals = allAnimals.filter(a => {
+    // Add any moving into this cage
+    allAnimals.forEach(a => {
         const orig = getOriginalCageId(a);
         const dest = getEffectiveCageId(a);
-        return dest === cageId && orig !== cageId;
-    });
-    enteringAnimals.forEach(a => {
-        if (!occupants.includes(a.id)) {
+        if (dest === cageId && orig !== cageId && !occupants.includes(a.id)) {
             occupants.push(a.id);
         }
     });
 
-    // 4. Ensure candidate animal is included if specified
+    // Ensure candidate animal is included if specified
     if (candidateAnimalId && !occupants.includes(candidateAnimalId)) {
         occupants.push(candidateAnimalId);
     }
 
     return occupants;
+};
+
+export const getPlannedOccupantsForCage = async (
+    cageId: string,
+    allAnimals: HousingTransferData[],
+    candidateAnimalId?: string
+): Promise<string[]> => {
+    const physicalAnimals = await findAnimalsInCage(cageId);
+    return computePlannedOccupantsFromPhysical(
+        cageId,
+        physicalAnimals.map(a => a.id),
+        allAnimals,
+        candidateAnimalId
+    );
 };
 
 

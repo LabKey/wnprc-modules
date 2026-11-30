@@ -22,15 +22,15 @@ import '../../cageui.scss';
 import { Room } from '../../types/typings';
 import { ExpandedRooms, ListCage, ListRack, ListRoom } from '../../types/homeTypes';
 import { labkeyActionSelectWithPromise } from '../../api/labkeyActions';
-import { buildNewLocalRoom, fetchRoomData } from '../../utils/helpers';
 import { useHomeNavigationContext } from '../../context/HomeNavigationContextManager';
 import { ActionURL, Filter } from '@labkey/api';
 
 export const RoomList: FC = () => {
-    const {navigateTo, selectedPage, setIsNavLoading} = useHomeNavigationContext();
+    const {navigateTo, getRoomData, selectedPage, setIsNavLoading} = useHomeNavigationContext();
     // keeps track of which rooms have already been fetched from layout_history
     const [expandedRooms, setExpandedRooms] = useState<ExpandedRooms>({});
     const [expandedRacks, setExpandedRacks] = useState<Record<string, boolean>>({});
+    const expandingRoomsRef = useRef<Set<string>>(new Set());
 
     const [allRooms, setAllRooms] = useState<ListRoom[]>([]); // Stores all items fetched on load
     const [visibleRooms, setVisibleRooms] = useState<ListRoom[]>([]); // Items currently visible
@@ -107,65 +107,61 @@ export const RoomList: FC = () => {
     const toggleExpandRoom = async (roomName) => {
 
         // Check if room has been expanded yet, if not, fetch rack data for that room
-        if (!(roomName in expandedRooms)) {
-            const roomData = await fetchRoomData(roomName);
-            let newRoom: Room;
-            // room exists
-            if (roomData.prevRoomData) {
-                const [newLocalRoom, locs] = await buildNewLocalRoom(roomData.prevRoomData);
-                if (newLocalRoom) {
-                    newLocalRoom.layoutData = roomData.prevRoomData.layoutData;
-                    newRoom = {...newLocalRoom};
-                }
-            }
+        if (!(roomName in expandedRooms) && !expandingRoomsRef.current.has(roomName)) {
+            expandingRoomsRef.current.add(roomName);
+            try {
+                const newRoom: Room = await getRoomData(roomName);
 
-            if (newRoom) {
-                setAllRooms((prevRooms) => prevRooms.map((prevRoom) => {
-                    // add racks to room state, only once when first clicked
-                    if (prevRoom.name === roomName) {
-                        const tempRacks: ListRack[] = [];
-                        newRoom.rackGroups.forEach((rg) => {
-                            rg.racks.forEach(r => {
-                                r.cages.forEach(c => {
-                                    const existingRack = tempRacks.find((rack) => rack.id === r.svgId);
-                                    if (existingRack) {
-                                        existingRack.cages.push({
-                                            name: c.cageNum,
-                                            id: c.svgId,
-                                        });
-                                    } else {
-                                        tempRacks.push({
-                                            id: r.svgId,
-                                            name: r.itemId === 0 ? 'Ghost Rack' : `Rack-${r.itemId}`,
-                                            cages: [{
+                if (newRoom) {
+                    setAllRooms((prevRooms) => prevRooms.map((prevRoom) => {
+                        // add racks to room state, only once when first clicked
+                        if (prevRoom.name === roomName) {
+                            const tempRacks: ListRack[] = [];
+                            newRoom.rackGroups.forEach((rg) => {
+                                rg.racks.forEach(r => {
+                                    r.cages.forEach(c => {
+                                        const existingRack = tempRacks.find((rack) => rack.id === r.svgId);
+                                        if (existingRack) {
+                                            existingRack.cages.push({
                                                 name: c.cageNum,
-                                                id: c.svgId
-                                            }],
-                                        });
-                                    }
+                                                id: c.svgId,
+                                            });
+                                        } else {
+                                            tempRacks.push({
+                                                id: r.svgId,
+                                                name: r.itemId === 0 ? 'Ghost Rack' : `Rack-${r.itemId}`,
+                                                cages: [{
+                                                    name: c.cageNum,
+                                                    id: c.svgId
+                                                }],
+                                            });
+                                        }
 
+                                    });
                                 });
                             });
-                        });
 
-                        // Sort cages within each rack and then sort racks by their first cage
-                        tempRacks.forEach((rack) => {
-                            rack.cages.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-                        });
-                        tempRacks.sort((a, b) => {
-                            if (a.cages.length > 0 && b.cages.length > 0) {
-                                return a.cages[0].name.localeCompare(b.cages[0].name, undefined, { numeric: true });
-                            }
-                            return 0;
-                        });
+                            // Sort cages within each rack and then sort racks by their first cage
+                            tempRacks.forEach((rack) => {
+                                rack.cages.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+                            });
+                            tempRacks.sort((a, b) => {
+                                if (a.cages.length > 0 && b.cages.length > 0) {
+                                    return a.cages[0].name.localeCompare(b.cages[0].name, undefined, { numeric: true });
+                                }
+                                return 0;
+                            });
 
-                        return {
-                            ...prevRoom,
-                            racks: tempRacks,
-                        };
-                    }
-                    return prevRoom;
-                }));
+                            return {
+                                ...prevRoom,
+                                racks: tempRacks,
+                            };
+                        }
+                        return prevRoom;
+                    }));
+                }
+            } finally {
+                expandingRoomsRef.current.delete(roomName);
             }
         }
         setExpandedRooms((prevExpandedRooms) => ({

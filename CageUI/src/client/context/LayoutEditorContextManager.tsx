@@ -77,6 +77,7 @@ import {
 } from '../utils/helpers';
 import { Filter, Query } from '@labkey/api';
 import { labkeyActionSelectWithPromise, } from '../api/labkeyActions';
+import { fetchRackTypes } from '../api/popularQueries';
 import { CELL_SIZE } from '../utils/constants';
 
 const LayoutEditorContext = createContext<LayoutContextType | null>(null);
@@ -334,24 +335,18 @@ export const LayoutEditorContextProvider: FC<LayoutContextProps> = ({children, p
 
         let type: UnitType;
 
-        const optConfig: Query.SelectRowsOptions = {
-            schemaName: 'cageui',
-            queryName: 'rack_types',
-            filterArray: [
-                Filter.create('type', rackTypeToDefaultType(rackType), Filter.Types.EQUAL)
-            ]
-        };
-        // grab and set first default of that type to same svg object
-        const rackTypeData = await labkeyActionSelectWithPromise(optConfig);
-        if (rackTypeData.rows.length === 0) {
+        const targetRackEnum = rackTypeToDefaultType(rackType);
+        const allRackTypes = await fetchRackTypes();
+        const matchedRackType = allRackTypes.find(rt => Number(rt.type) === Number(targetRackEnum));
+        if (!matchedRackType) {
             await showLayoutEditorError('Unable to find rack type data');
             return null;
         }
 
         // make first rack type
         type = {
-            rowid: rackTypeData.rows[0].rowid,
-            displayName: rackTypeData.rows[0].displayName,
+            rowid: matchedRackType.rowid,
+            displayName: matchedRackType.displayName,
             size: 0.0,
             type: rackType,
             isDefault: true,

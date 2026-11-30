@@ -17,7 +17,7 @@
  */
 
 import * as React from 'react';
-import { createContext, FC, ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, FC, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { HomeNavigationContextType } from '../types/homeNavigationContextTypes';
 import { SelectedPage } from '../types/homeTypes';
 import { Cage, Rack, RackGroup, Room, RoomMods } from '../types/typings';
@@ -45,8 +45,8 @@ export const useHomeNavigationContext = () => {
     return context;
 };
 
-export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({user, children}) => {
-    const [selectedPage, setSelectedPage] = useState<SelectedPage>({selected: 'Home'});
+export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({ user, children }) => {
+    const [selectedPage, setSelectedPage] = useState<SelectedPage>({ selected: 'Home' });
     const [userProfile, setUserProfile] = useState<Security.GetUserPermissionsResponse>(user);
 
     const [selectedRoom, setSelectedRoom] = useState<Room>(null);
@@ -58,6 +58,10 @@ export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({u
     const [selectedCage, setSelectedCage] = useState<Cage>(null);
 
     const [isNavLoading, setIsNavLoading] = useState<boolean>(false);
+
+    const abortControllerRef = useRef<AbortController | null>(null);
+    const roomCacheRef = useRef<Map<string, Room>>(new Map());
+    const inFlightRoomRequestsRef = useRef<Map<string, Promise<Room>>>(new Map());
 
     useEffect(() => {
         setSelectedLocalRoom(selectedRoom);
@@ -85,18 +89,18 @@ export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({u
                         setSelectedRackGroup(currGroup);
                         setSelectedRack(currRack);
                         setSelectedCage(currCage);
-                        setSelectedPage({selected: 'Cage', room: roomParam, rack: currRack.svgId, cage: currCage.svgId})
-                    }else{
-                        setSelectedPage({selected: 'Rack', room: roomParam, rack: currRack.svgId})
+                        setSelectedPage({ selected: 'Cage', room: roomParam, rack: currRack.svgId, cage: currCage.svgId })
+                    } else {
+                        setSelectedPage({ selected: 'Rack', room: roomParam, rack: currRack.svgId })
                     }
-                }else{
-                    setSelectedPage({selected: 'Room', room: roomParam})
+                } else {
+                    setSelectedPage({ selected: 'Room', room: roomParam })
                 }
             });
         }
     }, []);
 
-    const navigateTo = (page: SelectedPage) => {
+    const navigateTo = (page: SelectedPage, forceReload = false) => {
         // Update URL using History API
         const url = new URL(window.location.href);
 
@@ -128,7 +132,7 @@ export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({u
 
             case 'Room':
                 if (page.room) {
-                    loadRoomData(page.room).then((newRoom) => {
+                    loadRoomData(page.room, forceReload).then(() => {
                         setIsNavLoading(false);
                     });
                 }
@@ -137,8 +141,8 @@ export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({u
             case 'Rack':
                 if (page.room && page.rack) {
                     // Load room if needed
-                    if (!selectedRoom || selectedRoom.name !== page.room) {
-                        loadRoomData(page.room).then((newRoom) => {
+                    if (forceReload || !selectedRoom || selectedRoom.name !== page.room) {
+                        loadRoomData(page.room, forceReload).then((newRoom) => {
                             const { rack: currRack, rackGroup: currGroup } = findRackInGroup(page.rack, newRoom?.rackGroups || []);
                             setSelectedRack(currRack);
                             setSelectedRackGroup(currGroup);
@@ -156,8 +160,8 @@ export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({u
             case 'Cage':
                 if (page.room && page.rack && page.cage) {
                     // Load room if needed
-                    if (!selectedRoom || selectedRoom.name !== page.room) {
-                        loadRoomData(page.room).then((newRoom) => {
+                    if (forceReload || !selectedRoom || selectedRoom.name !== page.room) {
+                        loadRoomData(page.room, forceReload).then((newRoom) => {
                             const {
                                 cage: currCage,
                                 rack: currRack,
@@ -184,38 +188,69 @@ export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({u
         }
     };
 
-    const [abortController, setAbortController] = useState(null);
+    const applyRoomSelection = (roomObj: Room | null) => {
+        if (roomObj) {
+            setSelectedRoomMods(lodash.cloneDeep(roomObj.mods));
+            setSelectedRoom({
+                ...lodash.cloneDeep(roomObj),
+                objects: [...lodash.cloneDeep(roomObj.objects)]
+            });
+        } else {
+            setSelectedRoom(null);
+            setSelectedRoomMods({});
+        }
+    };
 
-    // Room loading function - this will be called when user clicks a room
-    const loadRoomData = async (roomName, forceReload = false): Promise<Room> => {
-        // If we already have this room and not forcing reload, return cached data
-
-
-        // Cancel any ongoing requests
-        if (abortController) {
-            abortController.abort();
+    // Fetches and caches room data without modifying selectedRoom state (shared by RoomList & navigation)
+    const getRoomData = async (roomName: string, forceReload = false, signal?: AbortSignal): Promise<Room> => {
+        if (!forceReload && roomCacheRef.current.has(roomName)) {
+            return roomCacheRef.current.get(roomName);
         }
 
-        const controller = new AbortController();
-        setAbortController(controller);
+        if (!forceReload && inFlightRoomRequestsRef.current.has(roomName)) {
+            return inFlightRoomRequestsRef.current.get(roomName);
+        }
 
-        try {
-            const roomData = await fetchRoomData(roomName, controller.signal);
-            // room exists
+        const requestPromise = (async (): Promise<Room> => {
+            const roomData = await fetchRoomData(roomName, signal);
             if (roomData.prevRoomData) {
                 const newLocalRoom: Room = (await buildNewLocalRoom(roomData.prevRoomData))[0];
                 if (newLocalRoom) {
                     newLocalRoom.layoutData = roomData.prevRoomData.layoutData;
-                    // Ensure they don't share the same reference (using lodash to clone)
-                    setSelectedRoomMods(lodash.cloneDeep(newLocalRoom.mods));
-                    setSelectedRoom({...newLocalRoom, objects: [...newLocalRoom.objects]});
+                    roomCacheRef.current.set(roomName, newLocalRoom);
+                    return newLocalRoom;
                 }
-                return newLocalRoom;
-            } else {
-                setSelectedRoom(null);
-                setSelectedRoomMods({});
-                return null;
             }
+            return null;
+        })().finally(() => {
+            inFlightRoomRequestsRef.current.delete(roomName);
+        });
+
+        inFlightRoomRequestsRef.current.set(roomName, requestPromise);
+        return requestPromise;
+    };
+
+    // Room loading function - this will be called when user clicks a room
+    const loadRoomData = async (roomName, forceReload = false): Promise<Room> => {
+        if (!forceReload && roomCacheRef.current.has(roomName)) {
+            const cachedRoom = roomCacheRef.current.get(roomName);
+            applyRoomSelection(cachedRoom);
+            return cachedRoom;
+        }
+
+        // Cancel any ongoing navigation request
+        if (abortControllerRef.current) {
+            abortControllerRef.current.abort();
+            inFlightRoomRequestsRef.current.clear();
+        }
+
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+
+        try {
+            const room = await getRoomData(roomName, forceReload, controller.signal);
+            applyRoomSelection(room);
+            return room;
         }
         catch (err) {
             if (err.name !== 'AbortError') {
@@ -224,7 +259,9 @@ export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({u
             throw err;
         }
         finally {
-            setAbortController(null);
+            if (abortControllerRef.current === controller) {
+                abortControllerRef.current = null;
+            }
         }
     };
 
@@ -238,6 +275,7 @@ export const HomeNavigationContextProvider: FC<HomeNavigationContextProps> = ({u
             selectedRack,
             selectedCage,
             navigateTo,
+            getRoomData,
             setSelectedLocalRoom,
             userProfile,
             isNavLoading,

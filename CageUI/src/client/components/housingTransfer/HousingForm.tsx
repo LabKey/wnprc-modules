@@ -26,11 +26,23 @@ import { Option } from '@labkey/components';
 import { ActionURL, Filter, Query, Security } from '@labkey/api';
 import { HousingDataGrid } from './HousingDataGrid';
 import { LoadingScreen } from '../LoadingScreen';
-import { fetchConditionCodes } from '../../api/popularQueries';
+import {
+    fetchCageDimensionsBatch,
+    fetchCageSizeReq,
+    fetchConditionCodes,
+    fetchDemographicsWeights,
+    findAnimalsInCagesBatch
+} from '../../api/popularQueries';
 import { canEditConditionPermission } from '../../utils/homeHelpers';
 import { LayoutErrors } from '../LayoutErrors';
-import { checkCageWeightLimit, canForceSubmit } from '../../utils/helpers';
-import { checkAnyAnimalBelongsToProject, getEffectiveCageId, getEffectiveRoomName, getEffectiveCageLabel, getPlannedOccupantsForCage } from '../../utils/housingTransferHelpers';
+import { evaluateCageWeightLimit, canForceSubmit } from '../../utils/helpers';
+import {
+    checkAnyAnimalBelongsToProject,
+    computePlannedOccupantsFromPhysical,
+    getEffectiveCageId,
+    getEffectiveRoomName,
+    getEffectiveCageLabel
+} from '../../utils/housingTransferHelpers';
 import { CageWeightResult } from '../../types/typings';
 
 interface HousingFormProps {
@@ -411,22 +423,51 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
         });
 
         // 2. Check cage weight limits for all assigned destination cages (including No Change)
+        const cagesToValidate: { cageId: string; animal: HousingTransferData }[] = [];
         const checkedCages = new Set<string>();
         for (const animal of allAnimals) {
             const effectiveCageId = getEffectiveCageId(animal);
             if (effectiveCageId && !checkedCages.has(effectiveCageId)) {
                 checkedCages.add(effectiveCageId);
-                const plannedOccupants = await getPlannedOccupantsForCage(effectiveCageId, allAnimals);
+                cagesToValidate.push({ cageId: effectiveCageId, animal });
+            }
+        }
+
+        if (cagesToValidate.length > 0) {
+            const cageIds = Array.from(checkedCages);
+            const [cageClassList, cageDimsMap, physicalAnimalsMap] = await Promise.all([
+                fetchCageSizeReq(),
+                fetchCageDimensionsBatch(cageIds),
+                findAnimalsInCagesBatch(cageIds)
+            ]);
+
+            const plannedByCage = new Map<string, string[]>();
+            const allWeightAnimalIds = new Set<string>();
+
+            cagesToValidate.forEach(({ cageId }) => {
+                const physicalIds = (physicalAnimalsMap.get(cageId) || []).map(a => a.id);
+                const planned = computePlannedOccupantsFromPhysical(cageId, physicalIds, allAnimals);
+                plannedByCage.set(cageId, planned);
+                planned.forEach(id => allWeightAnimalIds.add(id));
+            });
+
+            const weightsList = await fetchDemographicsWeights(Array.from(allWeightAnimalIds));
+            const weightByAnimalId = new Map(weightsList.map(w => [w.id, w]));
+
+            for (const { cageId, animal } of cagesToValidate) {
+                const plannedOccupants = plannedByCage.get(cageId) || [];
                 // Skip validation if NO animals are moving to this cage
                 if (plannedOccupants.length === 0) {
                     continue;
                 }
                 const roomName = getEffectiveRoomName(animal, currRoom || 'Unassigned');
-                const cageLabel = getEffectiveCageLabel(animal) || effectiveCageId;
-                const weightResult = await checkCageWeightLimit(roomName, effectiveCageId, plannedOccupants);
+                const cageLabel = getEffectiveCageLabel(animal) || cageId;
+                const cageDimensions = cageDimsMap.get(cageId) || { sqft: null, height: null };
+                const animalWeights = plannedOccupants.map(id => weightByAnimalId.get(id) || { id, weight: null });
+                const weightResult = evaluateCageWeightLimit(roomName, cageId, cageClassList, cageDimensions, animalWeights);
 
                 if (weightResult.isOverWeight || weightResult.hasInsufficientHeight) {
-                    const movingAnimals = allAnimals.filter(a => getEffectiveCageId(a) === effectiveCageId);
+                    const movingAnimals = allAnimals.filter(a => getEffectiveCageId(a) === cageId);
                     const isExempt = await checkAnyAnimalBelongsToProject([...movingAnimals, ...plannedOccupants]);
                     if (!isExempt) {
                         if (weightResult.isOverWeight) {

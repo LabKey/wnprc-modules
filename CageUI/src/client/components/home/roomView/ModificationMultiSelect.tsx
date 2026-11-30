@@ -19,9 +19,8 @@ import * as React from 'react';
 import { FC, useEffect, useRef, useState } from 'react';
 import { Option } from '@labkey/components';
 import { ModDirections, ModTypes } from '../../../types/typings';
-import { Filter } from '@labkey/api';
 import { ConnectedModType, EHRCageMods } from '../../../types/homeTypes';
-import { cageModLookup } from '../../../api/popularQueries';
+import { fetchAllCageMods } from '../../../api/popularQueries';
 import { generateUUID, isCageModifier } from '../../../utils/helpers';
 import { useHomeNavigationContext } from '../../../context/HomeNavigationContextManager';
 
@@ -79,11 +78,10 @@ export const ModificationMultiSelect: FC<ModificationMultiSelectProps> = (props)
 
     useEffect(() => {
         // the filter here assigns vertical to above and below, horizontal to left and right, and if no direction given then it is direct
-        const directionFilter = Filter.create('direction',
-            directionCategory !== undefined ? directionCategory : ModDirections.Direct,
-            Filter.Types.EQUALS);
+        const targetDirection = directionCategory !== undefined ? directionCategory : ModDirections.Direct;
 
-        cageModLookup([], [directionFilter]).then(result => {
+        fetchAllCageMods().then(allMods => {
+            const result = allMods.filter(row => row.direction === targetDirection);
             if (result.length !== 0) {
                 const rowOptions: Option<EHRCageMods>[] = [];
                 const availMods: EHRCageMods[] = [];

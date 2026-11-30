@@ -44,7 +44,7 @@ interface HousingFormProps {
 
 export const HousingForm: FC<HousingFormProps> = (props) => {
     const { selectedAnimals, currRoom, user, prevForm, layoutChangeId, taskId } = props;
-    const [animalsByRoom, setAnimalsByRoom] = useState<Record<string, HousingTransferData[]>>(currRoom ? {[currRoom]: [] } : null);
+    const [animalsByRoom, setAnimalsByRoom] = useState<Record<string, HousingTransferData[]>>(null);
     const [centerAnimals, setCenterAnimals] = useState<string[]>([]);
     const [animalLocations, setAnimalLocations] = useState<Record<string, { room: Option<string>, cage: Option<string> }>>({});
     const [animalsByCurRoom, setAnimalsByCurRoom] = useState<Record<string, string[]>>({});
@@ -62,7 +62,10 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
 
     useEffect(() => {
         if(prevForm){
-            setAnimalsByRoom(prevForm);
+            const nonEmptyRooms = Object.fromEntries(
+                Object.entries(prevForm).filter(([, roomAnimals]) => roomAnimals && roomAnimals.length > 0)
+            );
+            setAnimalsByRoom(nonEmptyRooms);
             setAutoConditions(false);
         }
     }, [prevForm]);
@@ -220,42 +223,53 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
     const handleAnimalsChange = useCallback((roomLabel: string, updatedAnimals: HousingTransferData[]) => {
         setAnimalsByRoom(prev => {
             const next = { ...prev };
-            const oldAnimals = prev[roomLabel] || [];
-            
-            // Find if any animal's destination changed
-            updatedAnimals.forEach(animal => {
-                const oldAnimal = oldAnimals.find(a => a.id === animal.id);
-                if (oldAnimal) {
-                    const destChanged = oldAnimal.destinationRoom?.value !== animal.destinationRoom?.value || 
-                                      oldAnimal.destinationCage?.value !== animal.destinationCage?.value;
-                    
-                    if (destChanged) {
-                        // Destination changed, check if we need to remove triggered animals from old destination
-                        const oldRoom = oldAnimal.destinationRoom?.label;
-                        if (oldRoom && next[oldRoom]) {
-                            // Only remove if no OTHER animal is now pointing to this same old room/cage
-                            const otherPointing = Object.values(next).flat().some(a => 
-                                a.id !== animal.id && 
-                                a.destinationRoom?.label === oldRoom && 
-                                a.destinationCage?.value === oldAnimal.destinationCage?.value
-                            );
+            const oldAnimals = prev?.[roomLabel] || [];
 
-                            if (!otherPointing) {
-                                next[oldRoom] = next[oldRoom].filter(a => a.triggeredBy !== animal.id);
-                                // If the room is now empty and not the current room, remove the key
-                                if (next[oldRoom].length === 0 && oldRoom !== currRoom) {
-                                    delete next[oldRoom];
-                                }
+            if (updatedAnimals.length === 0) {
+                delete next[roomLabel];
+            } else {
+                next[roomLabel] = updatedAnimals;
+            }
+
+            // Find if any animal was removed or had its destination changed
+            oldAnimals.forEach(oldAnimal => {
+                const updatedAnimal = updatedAnimals.find(a => a.id === oldAnimal.id);
+                const destChanged = updatedAnimal && (
+                    oldAnimal.destinationRoom?.value !== updatedAnimal.destinationRoom?.value ||
+                    oldAnimal.destinationCage?.value !== updatedAnimal.destinationCage?.value
+                );
+
+                if (!updatedAnimal || destChanged) {
+                    // Animal removed or destination changed, check if we need to remove triggered animals from old destination
+                    const oldRoom = oldAnimal.destinationRoom?.label;
+                    if (oldRoom && next[oldRoom]) {
+                        // Only remove if no OTHER animal is now pointing to this same old room/cage
+                        const otherPointing = Object.values(next).flat().some(a =>
+                            a.id !== oldAnimal.id &&
+                            a.destinationRoom?.label === oldRoom &&
+                            a.destinationCage?.value === oldAnimal.destinationCage?.value
+                        );
+
+                        if (!otherPointing) {
+                            next[oldRoom] = next[oldRoom].filter(a => a.triggeredBy !== oldAnimal.id);
+                            if (next[oldRoom].length === 0) {
+                                delete next[oldRoom];
                             }
                         }
                     }
                 }
             });
 
-            next[roomLabel] = updatedAnimals;
+            // Remove any rooms that no longer have animals
+            Object.keys(next).forEach(key => {
+                if (!next[key] || next[key].length === 0) {
+                    delete next[key];
+                }
+            });
+
             return next;
         });
-    }, [currRoom]);
+    }, []);
 
     const handleAnimalsFound = useCallback((room: string, cage: Option<string>, foundAnimals: HousingTransferData[], triggeredBy: string) => {
         const config: Query.SelectRowsOptions = {
@@ -595,10 +609,12 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
 
         setAnimalsByRoom(prev => {
             const next = { ...prev };
-            // Clean up empty Unassigned room if targetRoom is different and currRoom was not specified
-            if (next['Unassigned'] && next['Unassigned'].length === 0 && targetRoom !== 'Unassigned' && !currRoom) {
-                delete next['Unassigned'];
-            }
+            // Clean up any empty rooms
+            Object.keys(next).forEach(key => {
+                if (!next[key] || next[key].length === 0) {
+                    delete next[key];
+                }
+            });
             const existingInTarget = next[targetRoom] || [];
             next[targetRoom] = [...existingInTarget, newAnimal];
             return next;
@@ -636,7 +652,9 @@ export const HousingForm: FC<HousingFormProps> = (props) => {
                     </button>
                 </div>
             )}
-            {animalsByRoom && Object.keys(animalsByRoom).map(roomLabel => (
+            {animalsByRoom && Object.keys(animalsByRoom)
+                .filter(roomLabel => animalsByRoom[roomLabel] && animalsByRoom[roomLabel].length > 0)
+                .map(roomLabel => (
                 <HousingDataGrid
                     prevData={!!prevForm}
                     autoConditions={autoConditions}

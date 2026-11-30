@@ -636,7 +636,9 @@ export const HousingDataGrid: FC<HousingDataGridProps> = (props) => {
         const updatedAnimals = animals.filter(a => a.id !== id);
         onAnimalsChange(updatedAnimals);
         // Recalculate for everyone else as someone left their potential cage
-        updateConditionCodes(updatedAnimals, updatedAnimals);
+        if (updatedAnimals.length > 0) {
+            updateConditionCodes(updatedAnimals, updatedAnimals);
+        }
     }, [animals, onAnimalsChange, updateConditionCodes]);
 
 

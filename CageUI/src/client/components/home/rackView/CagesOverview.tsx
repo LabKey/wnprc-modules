@@ -36,9 +36,9 @@ export const CagesOverview: FC = () => {
             {sortedCages.map((cage, idx) => (
                 <div className={"cage-overview-cage"} key={`cage-overview-cage-${idx}`}>
                     <h2 key={`cage-title-${idx}`}>{getCageNumDisplay(cage.cageNum)}</h2>
-                    <div>Animal Placeholder</div>
-                    <div>Animal Placeholder</div>
-                    <div>Animal Placeholder</div>
+                    {cage?.animals?.map((a, aIdx) => (
+                        <div key={`cage-overview-animal-${aIdx}`}>{a.id}</div>
+                    ))}
                 </div>
             ))}
         </div>

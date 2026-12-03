@@ -40,6 +40,7 @@ import org.labkey.api.security.RequiresNoPermission;
 import org.labkey.api.security.RequiresPermission;
 import org.labkey.api.security.permissions.ReadPermission;
 import org.labkey.api.util.PageFlowUtil;
+import org.labkey.api.util.ResponseHelper;
 import org.labkey.api.util.StringUtilsLabKey;
 import org.labkey.api.view.HttpView;
 import org.labkey.api.view.NotFoundException;
@@ -688,7 +689,7 @@ public class WNPRC_BillingController extends SpringActionController
         {
             Set<String> selectedInvoices = DataRegionSelection.getSelected(HttpView.currentContext(), null, true);
 
-            response.reset();
+            ResponseHelper.resetContent(response);
             response.setContentType("application/zip");
             response.setHeader("Content-Disposition", "attachment; filename=Invoices.zip");
 
@@ -724,7 +725,7 @@ public class WNPRC_BillingController extends SpringActionController
             String currentDate = new SimpleDateFormat("yyyy/MM/dd HH:mm:ss").format(Calendar.getInstance().getTime());
             String headerString = "attachment; filename=Invoices "+ currentDate+ ".zip";
 
-            response.reset();
+            ResponseHelper.resetContent(response);
             response.setContentType("application/zip");
             response.setHeader("Content-Disposition", headerString);
 

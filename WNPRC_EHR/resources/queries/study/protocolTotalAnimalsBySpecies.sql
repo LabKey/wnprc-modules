@@ -43,10 +43,10 @@ FROM
         FROM ehr.protocolAnimals pa
 
         WHERE pa.species IN ('Cynomolgus', 'Rhesus')
-            AND EXISTS (
-                SELECT 1
-                FROM ehr.protocol_counts pc2
-                WHERE pc2.protocol = pa.protocol AND pc2.species = 'Macaque'
+          AND EXISTS (
+            SELECT 1
+            FROM ehr.protocol_counts pc2
+            WHERE pc2.protocol = pa.protocol AND pc2.species = 'Macaque'
             )
         GROUP BY pa.protocol
 

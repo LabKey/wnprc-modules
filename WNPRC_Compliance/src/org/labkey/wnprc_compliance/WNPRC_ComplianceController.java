@@ -35,6 +35,7 @@ import org.labkey.api.security.ActionNames;
 import org.labkey.api.security.CSRF;
 import org.labkey.api.security.RequiresPermission;
 import org.labkey.api.util.JsonUtil;
+import org.labkey.api.util.ResponseHelper;
 import org.labkey.dbutils.api.SimpleQueryFactory;
 import org.labkey.dbutils.api.SimpleQueryUpdater;
 import org.labkey.dbutils.api.SimplerFilter;
@@ -296,7 +297,7 @@ public class WNPRC_ComplianceController extends SpringActionController {
                 writer.write("Handled file: " + filename);
             }
             catch (Throwable e) {
-                getViewContext().getResponse().reset();
+                ResponseHelper.resetContent(getViewContext().getResponse());
                 getViewContext().getResponse().setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 getViewContext().getResponse().setContentType("text/plain");
                 writer.write(e.getMessage());

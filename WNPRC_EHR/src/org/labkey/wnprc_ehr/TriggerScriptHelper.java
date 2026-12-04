@@ -2916,10 +2916,18 @@ public class TriggerScriptHelper {
         SimpleFilter filter = new SimpleFilter(FieldKey.fromString("room"), room);
         filter.addCondition(FieldKey.fromString("isActive"), true);
 
-        TableSelector ts = new TableSelector(ti, PageFlowUtil.set("Id", "lsid", "cond", "reason", "cage"), filter, null);
+        Set<String> cols = new HashSet<>(PageFlowUtil.set("Id", "lsid", "cond", "reason", "cage"));
+        if (ti.getColumn("cageNew") != null)
+            cols.add("cageNew");
+        if (ti.getColumn("condNew") != null)
+            cols.add("condNew");
+
+        TableSelector ts = new TableSelector(ti, cols, filter, null);
         for (Map<String, Object> map : ts.getMapArray())
         {
-            String rowCage = (String) map.get("cage");
+            String cageNew = (String) map.get("cageNew");
+            String cageOld = (String) map.get("cage");
+            String rowCage = (cageNew != null && !cageNew.trim().isEmpty()) ? cageNew : cageOld;
             boolean cageMatches = false;
 
             if (cageObjectId == null && cageNumber == null && origCage == null)
@@ -2945,7 +2953,9 @@ public class TriggerScriptHelper {
                 ActiveHousingRecord rec = new ActiveHousingRecord();
                 rec.id = (String) map.get("Id");
                 rec.lsid = (String) map.get("lsid");
-                rec.cond = (String) map.get("cond");
+                String condNew = (String) map.get("condNew");
+                String condOld = (String) map.get("cond");
+                rec.cond = (condNew != null && !condNew.trim().isEmpty()) ? condNew : condOld;
                 rec.reason = (String) map.get("reason");
                 rec.cage = rowCage;
                 list.add(rec);
@@ -2956,6 +2966,16 @@ public class TriggerScriptHelper {
     }
 
     private Map<String, AnimalDemoInfo> getAnimalDemographics(Set<String> animalIds, @Nullable String currentId, @Nullable Date currentDate)
+    {
+        return getAnimalDemographics(animalIds, currentId, currentDate, null);
+    }
+
+    private Map<String, AnimalDemoInfo> getAnimalDemographics(
+            Set<String> animalIds,
+            @Nullable String currentId,
+            @Nullable Date currentDate,
+            @Nullable Map<String, Object> currentAnimalRow
+    )
     {
         Map<String, AnimalDemoInfo> map = new HashMap<>();
         if (animalIds == null || animalIds.isEmpty())
@@ -3004,6 +3024,35 @@ public class TriggerScriptHelper {
                 }
                 map.put(id, info);
             }
+        }
+
+        // Supplement the current animal's info from the incoming trigger row (which may not be committed yet on upsert)
+        if (currentId != null && currentAnimalRow != null)
+        {
+            AnimalDemoInfo info = map.computeIfAbsent(currentId, k -> {
+                AnimalDemoInfo created = new AnimalDemoInfo();
+                created.id = k;
+                return created;
+            });
+            Map<String, Object> rowProps = new CaseInsensitiveHashMap<>(currentAnimalRow);
+            if (info.gender == null)
+                info.gender = ConvertHelper.convert(rowProps.get("gender"), String.class);
+            if (info.species == null)
+                info.species = ConvertHelper.convert(rowProps.get("species"), String.class);
+            if (info.species == null)
+                info.species = ConvertHelper.convert(rowProps.get("Id/demographics/species"), String.class);
+            if (info.dam == null)
+                info.dam = ConvertHelper.convert(rowProps.get("dam"), String.class);
+            if (info.sire == null)
+                info.sire = ConvertHelper.convert(rowProps.get("sire"), String.class);
+            if (info.species == null && info.dam != null)
+            {
+                AnimalRecord damRecord = EHRDemographicsService.get().getAnimal(getContainer(), info.dam);
+                if (damRecord != null)
+                    info.species = damRecord.getSpecies();
+            }
+            if (info.birth == null)
+                info.birth = currentDate;
         }
 
         // Check active adoptions for foster parents
@@ -3243,7 +3292,8 @@ public class TriggerScriptHelper {
 
             Map<String, Object> housingRow = new CaseInsensitiveHashMap<>();
             housingRow.put("lsid", rec.lsid);
-            housingRow.put("cond", newObjectId);
+            String condCol = housingTable.getColumn("condNew") != null ? "condNew" : "cond";
+            housingRow.put(condCol, newObjectId);
 
             Map<String, Object> oldKey = new CaseInsensitiveHashMap<>();
             oldKey.put("lsid", rec.lsid);
@@ -3255,17 +3305,105 @@ public class TriggerScriptHelper {
         }
     }
 
+    /**
+     * Calculates the housing condition for an animal in the given room/cage, optionally updates
+     * condition records for existing active animals in that cage, and inserts a new
+     * cageui.housing_condition_records row returning its objectid.
+     */
+    public @Nullable String calculateAndCreateHousingCondition(String id, Date date, String room, @Nullable String cageObjId)
+            throws QueryUpdateServiceException, DuplicateKeyException, SQLException, BatchValidationException, InvalidKeyException
+    {
+        return calculateAndCreateHousingCondition(id, date, room, cageObjId, null, false, null);
+    }
+
+    public @Nullable String calculateAndCreateHousingCondition(String id, Date date, String room, @Nullable String cageObjId, @Nullable Map<String, Object> animalRow)
+            throws QueryUpdateServiceException, DuplicateKeyException, SQLException, BatchValidationException, InvalidKeyException
+    {
+        return calculateAndCreateHousingCondition(id, date, room, cageObjId, null, false, animalRow);
+    }
+
+    public @Nullable String calculateAndCreateHousingCondition(
+            String id,
+            Date date,
+            String room,
+            @Nullable String cageObjId,
+            @Nullable String cond,
+            boolean updateExistingInCage,
+            @Nullable Map<String, Object> animalRow
+    ) throws QueryUpdateServiceException, DuplicateKeyException, SQLException, BatchValidationException, InvalidKeyException
+    {
+        if (id == null || date == null || room == null)
+            return null;
+        if(cond != null){
+
+        }
+
+        boolean isSpecial = "x".equalsIgnoreCase(cond);
+        boolean isInTransit = "it".equalsIgnoreCase(cond);
+
+        String cageNumber = resolveCageNumber(cageObjId);
+
+        // Find existing active records in this room/cage
+        List<ActiveHousingRecord> existingRecords = getActiveHousingRecordsInCage(room, cageObjId, cageNumber, cageObjId);
+
+        Set<String> allAnimalsInCage = new LinkedHashSet<>();
+        for (ActiveHousingRecord rec : existingRecords)
+        {
+            if (!rec.id.equalsIgnoreCase(id))
+                allAnimalsInCage.add(rec.id);
+        }
+        allAnimalsInCage.add(id);
+
+        Map<String, AnimalDemoInfo> demoMap = getAnimalDemographics(allAnimalsInCage, id, date, animalRow);
+        Set<String> cageMods = getCageModifications(cageObjId);
+
+        TableInfo condTable = getTableInfo("cageui", "housing_condition_records", true);
+        if (condTable == null)
+            return null;
+
+        // Update condition records for all existing animals in this cage when requested
+        if (updateExistingInCage)
+        {
+            TableInfo housingTable = getTableInfo("study", "housing", true);
+            if (housingTable != null)
+            {
+                for (ActiveHousingRecord rec : existingRecords)
+                {
+                    if (rec.id.equalsIgnoreCase(id))
+                        continue;
+
+                    HousingCondition existingCond = calculateHousingCondition(rec.id, allAnimalsInCage, demoMap, cageMods, rec.reason, isSpecial, isInTransit, null);
+                    updateOrInsertConditionRecord(condTable, housingTable, rec, existingCond);
+                }
+            }
+        }
+
+        // Calculate condition for the incoming/new animal
+        HousingCondition newAnimalCond = calculateHousingCondition(id, allAnimalsInCage, demoMap, cageMods, null, isSpecial, isInTransit, cond);
+        return insertConditionRecord(condTable, newAnimalCond);
+    }
+
     public void createHousingRecord(String id, Date date, @Nullable Date enddate, String room, @Nullable String cage) throws QueryUpdateServiceException, DuplicateKeyException, SQLException, BatchValidationException, InvalidKeyException
     {
-        createHousingRecord(id, date, enddate, room, cage, null, null);
+        createHousingRecord(id, date, enddate, room, cage, null, null, null, null);
     }
 
     public void createHousingRecord(String id, Date date, @Nullable Date enddate, String room, @Nullable String cage, @Nullable String cond) throws QueryUpdateServiceException, DuplicateKeyException, SQLException, BatchValidationException, InvalidKeyException
     {
-        createHousingRecord(id, date, enddate, room, cage, cond, null);
+        createHousingRecord(id, date, enddate, room, cage, cond, null, null, null);
     }
 
     public void createHousingRecord(String id, Date date, @Nullable Date enddate, String room, @Nullable String cageObjId, @Nullable String cond, @Nullable String taskId) throws QueryUpdateServiceException, DuplicateKeyException, SQLException, BatchValidationException, InvalidKeyException
+    {
+        createHousingRecord(id, date, enddate, room, cageObjId, cond, taskId, null, null);
+    }
+
+    public void createHousingRecord(String id, Date date, @Nullable Date enddate, String room, @Nullable String cageObjId, @Nullable String cond, @Nullable String taskId, @Nullable String condObjId) throws QueryUpdateServiceException, DuplicateKeyException, SQLException, BatchValidationException, InvalidKeyException
+    {
+        createHousingRecord(id, date, enddate, room, cageObjId, cond, taskId, condObjId, null);
+    }
+
+    public void createHousingRecord(String id, Date date, @Nullable Date enddate, String room, @Nullable String cageObjId, @Nullable String cond, @Nullable String taskId, @Nullable String condObjId, @Nullable Map<String, Object> animalRow) throws QueryUpdateServiceException, DuplicateKeyException, SQLException, BatchValidationException, InvalidKeyException
     {
         if (id == null || date == null || room == null)
             return;
@@ -3299,45 +3437,11 @@ public class TriggerScriptHelper {
 
         boolean isSpecial = "x".equalsIgnoreCase(cond);
         boolean isInTransit = "it".equalsIgnoreCase(cond);
-
-        String cageNumber = resolveCageNumber(cageObjId);
-
-        // Find existing active records in this room/cage
-        List<ActiveHousingRecord> existingRecords = getActiveHousingRecordsInCage(room, cageObjId, cageNumber, cageObjId);
-
-        Set<String> allAnimalsInCage = new LinkedHashSet<>();
-        for (ActiveHousingRecord rec : existingRecords)
-        {
-            if (!rec.id.equalsIgnoreCase(id))
-                allAnimalsInCage.add(rec.id);
-        }
-        allAnimalsInCage.add(id);
-
-        Map<String, AnimalDemoInfo> demoMap = getAnimalDemographics(allAnimalsInCage, id, date);
-        Set<String> cageMods = getCageModifications(cageObjId);
-
-        TableInfo condTable = getTableInfo("cageui", "housing_condition_records", true);
-
-        // Update condition records for all existing animals in this cage
-        if (condTable != null)
-        {
-            for (ActiveHousingRecord rec : existingRecords)
-            {
-                if (rec.id.equalsIgnoreCase(id))
-                    continue;
-
-                HousingCondition existingCond = calculateHousingCondition(rec.id, allAnimalsInCage, demoMap, cageMods, rec.reason, isSpecial, isInTransit, null);
-                updateOrInsertConditionRecord(condTable, ti, rec, existingCond);
-            }
-        }
-
-        // Calculate condition for the new incoming animal
-        HousingCondition newAnimalCond = calculateHousingCondition(id, allAnimalsInCage, demoMap, cageMods, null, isSpecial, isInTransit, cond);
-
-        String conditionObjectId = null;
-        if (condTable != null)
-        {
-            conditionObjectId = insertConditionRecord(condTable, newAnimalCond);
+        String newCondObjId = null;
+        if(condObjId != null){
+            newCondObjId = condObjId;
+        }else{
+            newCondObjId = calculateAndCreateHousingCondition(id, date, room, cageObjId, cond, true, animalRow);
         }
 
         Map<String, Object> row = new CaseInsensitiveHashMap<>();
@@ -3346,18 +3450,18 @@ public class TriggerScriptHelper {
         row.put("room", room);
         row.put("objectid", new GUID().toString());
 
-        if (conditionObjectId != null)
-            row.put("cond", conditionObjectId);
+        if (newCondObjId != null)
+            row.put("condNew", newCondObjId);
         else if (cond != null)
-            row.put("cond", cond);
+            row.put("condNew", cond);
 
         if (enddate != null)
             row.put("enddate", enddate);
 
         if (isSpecial || isInTransit)
-            row.put("cage", null);
+            row.put("cageNew", null);
         else if (cageObjId != null)
-            row.put("cage", cageObjId);
+            row.put("cageNew", cageObjId);
 
         if (taskId != null)
             row.put("taskId", taskId);

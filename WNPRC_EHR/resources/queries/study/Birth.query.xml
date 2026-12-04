@@ -41,13 +41,28 @@
                         </fk>
                     </column>
                     <column columnName="cage">
-                        <columnTitle>Birth Cage</columnTitle>
+                        <columnTitle>Birth Cage Old</columnTitle>
                         <shownInInsertView>true</shownInInsertView>
                         <shownInUpdateView>true</shownInUpdateView>
-                        <isHidden>false</isHidden>
+                        <isHidden>true</isHidden>
                         <url>/wnprc_ehr/cageDetails.view?
                             room=${room}&amp;
                             cage=${cage}
+                        </url>
+                    </column>
+                    <column columnName="cageNew">
+                        <shownInInsertView>true</shownInInsertView>
+                        <shownInUpdateView>true</shownInUpdateView>
+                        <columnTitle>Birth Cage</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+                        </fk>
+                        <url>/wnprc_ehr/cageDetails.view?
+                            room=${room}&amp;
+                            cage=${cageNew}&amp;
                         </url>
                     </column>
                     <column columnName="dam">
@@ -126,7 +141,16 @@
                     </column>
                     <!--NOTE: this column not used by onprc-->
                     <column columnName="cond">
+                        <columnTitle>Condition Old</columnTitle>
+                    </column>
+                    <column columnName="condNew">
                         <columnTitle>Condition</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>housing_condition_records</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>final_condition</fkDisplayColumnName>
+                        </fk>
                     </column>
                     <column columnName="origin">
                         <columnTitle>Source/Vendor</columnTitle>

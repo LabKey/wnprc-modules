@@ -44,6 +44,20 @@ function roomFilteredCageConfig(roomFieldName){
     };
 }
 
+function gridEditorCageConfig(fieldName, config){
+    return {
+        buildDisplayString: function(config) {
+            const id = config.value;
+            const record = config.record;
+            // Step 1: Try to find display_name in current record (if pre-fetched)
+            if (record && record.get('display_name')) {
+                return Ext.util.Format.htmlEncode(record.get('display_name'));
+            }
+            return id !== null ? '<span style="color:#888">[' + id + ']</span>' : '<i>(empty)</i>';
+        }
+    };
+}
+
 EHR.Metadata.registerMetadata('Default', {
     allQueries: {
         fieldDefaults: {
@@ -1718,7 +1732,23 @@ EHR.Metadata.registerMetadata('Default', {
         },
         cage_observations: {
             cageNew: {
+                lookups: false,
                 formEditorConfig: roomFilteredCageConfig('room'),
+                buildDisplayString: function(config) {
+                    console.log("✅ buildDisplayString CALLED for cageNew");
+                    console.log("config:", config);
+
+                    // force a visible change to confirm
+                    return "DEBUG: " + config.value + " (display via buildDisplayString)";
+                },/*
+                columnConfig: {
+                    renderer: function(value, meta, record, rowIndex, colIndex, store) {
+                        // Try both possibilities:
+                        return Ext.util.Format.htmlEncode(
+                                record.get('display_name') || record.get('cage_object_id')
+                        );
+                    }
+                }*/
             },
             date: {
                 parentConfig: false,
@@ -2331,30 +2361,7 @@ EHR.Metadata.registerMetadata('Default', {
                 hidden: false,
                 allowBlank: false
             },
-            initialCage: {
-                hidden: false,
-                allowBlank: false,
-                editorConfig: {
-                    listeners: {
-                        change: function (field, val) {
-                            let displayVal = field.getRawValue();
-                            if (typeof displayVal != 'string')
-                                displayVal = displayVal.toString();
-
-                            var pd = '';
-                            var length = 4;
-                            var padChar = '0';
-                            if (length > displayVal.length){
-                                for (var i=0; i < (length - displayVal.length); i++){
-                                    pd += padChar;
-                                }
-                            }
-                            field.setRawValue(pd + displayVal);
-                        }
-                    }
-                }
-            },
-            initialCond: {hidden: false}
+            cageNew: {shownInGrid: false, formEditorConfig: roomFilteredCageConfig('initialRoom')}
         },
         Departure: {
             performedby: {hidden: true},
@@ -2415,7 +2422,7 @@ EHR.Metadata.registerMetadata('Default', {
             weight: {shownInGrid: false ,editorConfig: { forcePrecision: true, decimalPrecision : 3 }},
             wdate: {shownInGrid: false},
             room: {shownInGrid: false},
-            cage: {shownInGrid: false, formEditorConfig: roomFilteredCageConfig('room')},
+            cageNew: {shownInGrid: false,lookups: false, formEditorConfig: roomFilteredCageConfig('room')},
             origin: {shownInGrid: false},
             estimated: {shownInGrid: false},
             conception: {shownInGrid: false}

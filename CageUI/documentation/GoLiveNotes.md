@@ -621,7 +621,7 @@ Run this script to update the old housing condition code pc to pcp.
 
 After the inital testing period we will get rid of the housing_test table and sync everything up to the housing table.
 
-1. Add cageNew and condNew to demographics, housing.
+1. Add cageNew and condNew to demographics, housing, birth.
 
 2. Run this script to sync up the housing table cages.
 ```

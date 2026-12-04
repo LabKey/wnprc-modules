@@ -230,7 +230,7 @@ export const findAnimalsInCage = async (cage: string): Promise<AnimalInCage[]> =
     const config: Query.SelectRowsOptions = {
         schemaName: 'study',
         queryName: 'demographicsCurLocation',
-        columns: ['Id'],
+        columns: ['Id', 'remark'],
         filterArray: [
             Filter.create('cage', cage, Filter.Types.EQUAL)]
     };
@@ -340,7 +340,6 @@ export const fetchGhostCagesBatch = async (
     const config: Query.SelectRowsOptions = {
         schemaName: 'cageui',
         queryName: 'ghost_cages',
-        method: 'POST',
         filterArray: [Filter.create('cage_objectid', uniqueIds, Filter.Types.IN)]
     };
 
@@ -375,9 +374,8 @@ export const findAnimalsInCagesBatch = async (
 
     const config: Query.SelectRowsOptions = {
         schemaName: 'study',
-        queryName: 'demographicsCurLocationNew',
-        method: 'POST',
-        columns: ['id', 'remark', 'cage'],
+        queryName: 'demographicsCurLocation',
+        columns: ['Id', 'remark', 'cage'],
         filterArray: [Filter.create('cage', uniqueCages, Filter.Types.IN)]
     };
 
@@ -388,7 +386,7 @@ export const findAnimalsInCagesBatch = async (
             if (!cageKey) return;
             const list = animalsMap.get(cageKey) || [];
             list.push({
-                id: r.id,
+                id: r.Id,
                 remark: r.remark
             });
             animalsMap.set(cageKey, list);
@@ -469,7 +467,7 @@ export const fetchHousingForm = async (lsid: string): Promise<any> => {
 export const fetchHousingByTaskId = async (taskId: string): Promise<any[]> => {
     const config: Query.SelectRowsOptions = {
         schemaName: 'study',
-        queryName: 'housing_test',
+        queryName: 'housing',
         columns: [
             'Id', 'date', 'enddate', 'room', 'room/rowid', 'cageNew', 'cageNew/cage_number',
             'condNew', 'condNew/special_condition', 'condNew/pair_condition', 'condNew/cage_condition', 'condNew/social_condition',

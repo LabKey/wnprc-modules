@@ -9,7 +9,9 @@
         <column name="dam" />
         <column name="sire" />
         <column name="room" />
+        <column name="cageNew" />
         <column name="cage" />
+        <column name="condNew" />
         <column name="cond" />
         <column name="origin" />
         <column name="ancestry" />

@@ -116,20 +116,40 @@
                     <column columnName="initialCage">
                         <nullable>true</nullable>
                         <isHidden>true</isHidden>
-                        <columnTitle>Cage</columnTitle>
+                        <columnTitle>Cage Old</columnTitle>
                         <url>/wnprc_ehr/cageDetails.view?
                             room=${room}&amp;
                             cage=${cage}&amp;
                         </url>
                     </column>
+                    <column columnName="cageNew">
+                        <nullable>true</nullable>
+                        <isHidden>false</isHidden>
+                        <columnTitle>Cage</columnTitle>
+                        <url>/wnprc_ehr/cageDetails.view?
+                            room=${room}&amp;
+                            cage=${cageNew}&amp;
+                        </url>
+                    </column>
                     <column columnName="initialCond">
                         <nullable>true</nullable>
                         <isHidden>true</isHidden>
-                        <columnTitle>Condition</columnTitle>
+                        <columnTitle>Condition Old</columnTitle>
                         <fk>
                             <fkDbSchema>ehr_lookups</fkDbSchema>
                             <fkTable>housing_condition_codes</fkTable>
                             <fkColumnName>value</fkColumnName>
+                        </fk>
+                    </column>
+                    <column columnName="condNew">
+                        <nullable>true</nullable>
+                        <isHidden>true</isHidden>
+                        <columnTitle>Condition</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>housing_condition_records</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>final_condition</fkDisplayColumnName>
                         </fk>
                     </column>
                     <column columnName="parentid">

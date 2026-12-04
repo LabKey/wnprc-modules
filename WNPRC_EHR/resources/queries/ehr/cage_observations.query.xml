@@ -43,6 +43,7 @@
                     <column columnName="cage">
                         <columnTitle>Cage Old</columnTitle>
                         <isHidden>false</isHidden>
+
                         <url>/wnprc_ehr/cageDetails.view?
                             room=${room}&amp;
                             cage=${cage}&amp;
@@ -50,7 +51,7 @@
                     </column>
                     <column columnName="cageNew">
                         <columnTitle>Cage</columnTitle>
-<!--                        <fk>
+                        <fk>
                             <fkDbSchema>cageui</fkDbSchema>
                             <fkTable>cages</fkTable>
                             <fkColumnName>objectid</fkColumnName>
@@ -58,8 +59,8 @@
                         </fk>
                         <url>/wnprc_ehr/cageDetails.view?
                             room=${room}&amp;
-                            cage=${cage}&amp;
-                        </url>-->
+                            cage=${cageNew}&amp;
+                        </url>
                     </column>
                     <column columnName="feces">
                         <columnTitle>Feces</columnTitle>

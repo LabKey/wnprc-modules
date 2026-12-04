@@ -33,6 +33,44 @@ function onInit(event, helper){
     helper.decodeExtraContextProperty('birthsInTransaction');
 }
 
+function assignCondition(helper, scriptErrors, row, oldRow){
+
+    if (helper.isETL() || helper.isValidateOnly()){
+        return;
+    }
+
+    if (!row.room || !row.Id || !row.date){
+        if (!row.room && oldRow && oldRow.room){
+            row.condNew = null;
+        }
+        return;
+    }
+
+    var locationOrParentsChanged = oldRow && (
+        (row.room || null) !== (oldRow.room || null) ||
+        (row.cageNew || null) !== (oldRow.cageNew || null) ||
+        (row.dam || null) !== (oldRow.dam || null) ||
+        (row.sire || null) !== (oldRow.sire || null)
+    );
+
+    if (!oldRow || !row.condNew || locationOrParentsChanged){
+        try {
+            var conditionId = WNPRC.Utils.getJavaHelper().calculateAndCreateHousingCondition(
+                row.Id,
+                row.date,
+                row.room,
+                (row.cageNew || null),
+                row
+            );
+            if (conditionId){
+                row.condNew = conditionId;
+            }
+        } catch (e) {
+            EHR.Server.Utils.addError(scriptErrors, 'condNew', e, 'ERROR');
+        }
+    }
+}
+
 function onUpsert(helper, scriptErrors, row, oldRow){
     if (row.weight && !row.wdate){
         EHR.Server.Utils.addError(scriptErrors, 'wdate', 'This field is required when supplying a weight', 'WARN');
@@ -57,7 +95,7 @@ EHR.Server.TriggerManager.registerHandlerForQuery(EHR.Server.TriggerManager.Even
     if (isLiving){
         helper.registerLiveBirth(row.Id, row.date);
     }
-
+    assignCondition(helper, scriptErrors, row, oldRow);
     if (!helper.isETL()){
         //if a weight is provided, we insert into the weight table:
         if (row.weight && row.wdate){
@@ -70,7 +108,7 @@ EHR.Server.TriggerManager.registerHandlerForQuery(EHR.Server.TriggerManager.Even
         if (row.room && row.Id && row.date){
             try {
                 console.log("Trying to run create housing record");
-                WNPRC.Utils.getJavaHelper().createHousingRecord(row.Id, row.date, (isLiving ? null : row.date), row.room, (row.cage || null));
+                WNPRC.Utils.getJavaHelper().createHousingRecord(row.Id, row.date, (isLiving ? null : row.date), row.room, (row.cageNew || null), null, null, row.condNew);
             }catch (e) {
                 EHR.Server.Utils.addError(scriptErrors, 'housing', e, 'ERROR');
             }

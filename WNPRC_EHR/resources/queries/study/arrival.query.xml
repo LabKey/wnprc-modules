@@ -126,6 +126,12 @@
                         <nullable>true</nullable>
                         <isHidden>false</isHidden>
                         <columnTitle>Cage</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+                        </fk>
                         <url>/wnprc_ehr/cageDetails.view?
                             room=${room}&amp;
                             cage=${cageNew}&amp;

@@ -2361,7 +2361,7 @@ EHR.Metadata.registerMetadata('Default', {
                 hidden: false,
                 allowBlank: false
             },
-            cageNew: {shownInGrid: false, formEditorConfig: roomFilteredCageConfig('initialRoom')}
+            cageNew: {shownInGrid: false, lookups: false, formEditorConfig: roomFilteredCageConfig('initialRoom')}
         },
         Departure: {
             performedby: {hidden: true},

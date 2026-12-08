@@ -15,7 +15,6 @@ SELECT
     /*timestampdiff('SQL_TSI_DAY', w.DateChanged, now()) AS DaysSinceFeedingChange,*/
 
 FROM (
-
          SELECT m.Id, m.chowLookup, m.remark, m.Id.curLocation.Room as Room, m.Id.curLocation.Cage as Cage, m.chowConversion, t.DateChanged
          FROM (
                   SELECT

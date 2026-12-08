@@ -52,6 +52,10 @@ public class CageUICustomizer extends AbstractTableCustomizer
             {
                 customizeHousingConditionRecordsTable((AbstractTableInfo) table);
             }
+            if (table.getName().equalsIgnoreCase("cages") && table.getSchema().getName().equalsIgnoreCase("cageui"))
+            {
+                customizeCagesTable((AbstractTableInfo) table);
+            }
         }
     }
 
@@ -98,6 +102,63 @@ public class CageUICustomizer extends AbstractTableCustomizer
         newCol.setDescription("Final condition concatenated from pair_condition and social_condition");
         ti.addColumn(newCol);
     }
+
+    private void customizeCagesTable(AbstractTableInfo ti)
+    {
+
+        TableInfo roomsTable = DbSchema.get("ehr_lookups", DbSchemaType.Module).getTable("rooms");
+        TableInfo lookupsTable = DbSchema.get("ehr_lookups", DbSchemaType.Module).getTable("lookups");
+        TableInfo racksTable = DbSchema.get("cageui", DbSchemaType.Module).getTable("racks");
+        TableInfo rackTypesTable = DbSchema.get("cageui", DbSchemaType.Module).getTable("rack_types");
+
+        /*
+            SELECT
+                CONCAT(r.room, '-', LPAD(c.cage_number, 4, '0')) AS "room-cage"
+            FROM
+                cageui.cages c
+                INNER JOIN cageui.racks r ON c.rack = r.objectid
+                INNER JOIN ehr_lookups.rooms room ON r.room = room.objectid
+            ORDER BY
+                r.room, c.cage_number;
+         */
+
+        SQLFragment nameSubquery = new SQLFragment();
+        nameSubquery.append("(");
+        nameSubquery.append("SELECT cit.title || ' ' || " + ExprColumn.STR_TABLE_ALIAS + ".cage_number as display_name ");
+        nameSubquery.append("FROM ");
+        nameSubquery.append(rackTypesTable.getFromSQL("rt"));
+        nameSubquery.append(" LEFT JOIN ");
+        nameSubquery.append(racksTable.getFromSQL("r"));
+        nameSubquery.append(" ON rt.rowid = r.rack_type ");
+        nameSubquery.append(" LEFT JOIN ");
+        nameSubquery.append("( SELECT value, title FROM " );
+        nameSubquery.append(lookupsTable.getFromSQL("cit"));
+        nameSubquery.append(" WHERE cit.set_name = 'cageui_item_types') as cit");
+        nameSubquery.append(" ON CAST(cit.value as INTEGER) = rt.type ");
+        nameSubquery.append(" WHERE " + ExprColumn.STR_TABLE_ALIAS + ".rack = r.objectid");
+        nameSubquery.append(")");
+
+
+        SQLFragment locationSubquery = new SQLFragment();
+        locationSubquery.append("(");
+        locationSubquery.append("SELECT r.room || '-' || ");
+        locationSubquery.append(nameSubquery);
+        locationSubquery.append(" FROM ");
+        locationSubquery.append(racksTable.getFromSQL("r"));
+        locationSubquery.append(" WHERE " + ExprColumn.STR_TABLE_ALIAS + ".rack = r.objectid");
+        locationSubquery.append(")");
+
+        ExprColumn locationCol = new ExprColumn(ti, "location", locationSubquery, JdbcType.VARCHAR);
+        locationCol.setLabel("Location");
+        locationCol.setDescription("Cage location as provided by cageui.cagesInRoom");
+
+        ExprColumn displayNameCol = new ExprColumn(ti, "display_name", nameSubquery, JdbcType.VARCHAR);
+        displayNameCol.setLabel("Display Name");
+        ti.addColumn(displayNameCol);
+        ti.addColumn(locationCol);
+    }
+
+
 
 }
 

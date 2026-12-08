@@ -28,8 +28,9 @@
                     <column columnName="location">
                         <fk>
                             <fkDbSchema>cageui</fkDbSchema>
-                            <fkTable>cagesInRoom</fkTable>
+                            <fkTable>cages</fkTable>
                             <fkColumnName>location</fkColumnName>
+                            <fkDisplayColumnName>location</fkDisplayColumnName>
                         </fk>
                     </column>
                     <column columnName="room">

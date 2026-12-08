@@ -22,7 +22,7 @@ SELECT
 
     CASE
         WHEN d2.cageNew is null then d2.room
-        ELSE (d2.room || '-' || d2.cageNew.cage_number)
+        ELSE d2.cageNew.location
         END AS Location,
 
     d2.room.area,

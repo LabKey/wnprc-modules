@@ -24,7 +24,7 @@
 
 <div class="registration-form-container">
 
-    <div class="labkey-error" id="errors"></div>
+    <div class="labkey-error" id="errors" role="alert"></div>
 
     <div id="form-info">Please fill out the form to create an account on this server. All fields are required.</div>
     <div id="registration-content" class="auth-form-body">
@@ -55,8 +55,8 @@
             <textarea id="reason" name="reason" type="textarea" class="input-block i-am-an-input-field" autofocus required style="width:350px; height:100px" maxlength="200"></textarea>
 
             <div>To help protect against abuse by bots, please enter the six characters shown below (case-insensitive).<br>
-                <a id="reload" href="#">Reload the page to get a new image.</a></div>
-            <img id="kaptcha-img" src="/kaptcha.jpg" alt="Verification text" title="Verification text" height="50" />
+                <a id="reload" href="#">Get a new image.</a></div>
+            <img id="kaptcha-img" alt="Verification text" title="Verification text" height="50" />
             <input id="kaptchaText" name="kaptchaText" type="text" class="input-block i-am-an-input-field" autofocus required>
 
             <div>
@@ -70,8 +70,7 @@
         LIST_VALUES = {}
 
         function onReady() {
-            let contextPath = LABKEY.ActionURL.getContextPath();
-            $("#kaptcha-img").attr("src", contextPath + "/kaptcha.jpg");
+            reloadKaptcha();
             LABKEY.requiresCss("/login.css");
             getProjectList();
             $('.register-btn').on('click', function(e){
@@ -86,7 +85,15 @@
                 }
             })
 
-            document.getElementById("reload")['onclick'] = function() { window.location.reload(); };
+            $('#reload').on('click', function(e){
+                e.preventDefault();
+                reloadKaptcha();
+            });
+        }
+
+        // The server issues new text only for a query string it has not just served.
+        function reloadKaptcha() {
+            $("#kaptcha-img").attr("src", LABKEY.ActionURL.getContextPath() + "/kaptcha.jpg?ts=" + Date.now());
         }
 
         function getProjectList(){
@@ -211,6 +218,8 @@
                     else
                     {
                         document.getElementById('errors').innerHTML = "Unknown error in creating account or sending email.  Please contact ehrservices@g-groups.wisc.edu.";
+                        reloadKaptcha();
+                        $('#kaptchaText').val('');
                     }
                 }, this),
                 failure: LABKEY.Utils.getCallbackWrapper(function (response) {
@@ -218,6 +227,8 @@
                     if(document.getElementById('errors') && response && response.exception) {
                         document.getElementById('errors').innerHTML = response.exception;
                     }
+                    reloadKaptcha();
+                    $('#kaptchaText').val('');
                 }, this)
             });
 

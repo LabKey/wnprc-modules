@@ -7,7 +7,7 @@
     "build-dev": "npm run clean && cross-env NODE_ENV=development rspack build --config node_modules/@labkey/build/configs/dev.config.js",
     "build-prod": "npm run clean && cross-env NODE_ENV=production rspack build --config node_modules/@labkey/build/configs/prod.config.js",
     "clean": "rimraf resources/web/gen && rimraf resources/views/gen",
-    "lint-fix": "eslint --fix --ext .tsx,.ts src/client/**",
+    "lint-fix": "eslint --fix",
     "setup": "npm ci --legacy-peer-deps",
     "start": "cross-env NODE_ENV=development rspack serve --config node_modules/@labkey/build/configs/watch.config.js"
   },
@@ -15,15 +15,15 @@
     "@fortawesome/fontawesome-svg-core": "^6.7.2",
     "@fortawesome/free-solid-svg-icons": "^6.7.2",
     "@fortawesome/react-fontawesome": "^0.2.6",
-    "@labkey/components": "7.81.2-fb-package-updates-12-8.0",
+    "@labkey/components": "7.81.3",
     "font-awesome": "~4.7.0",
     "immer": "~11.2.3",
     "immutable": "~3.8.4",
     "react-bootstrap": "~0.33.1"
   },
   "devDependencies": {
-    "@labkey/build": "10.1.6-fb-package-updates-12-8.1",
-    "@labkey/eslint-config": "1.3.1-fb-package-updates-12-8.0"
+    "@labkey/build": "10.1.6",
+    "@labkey/eslint-config": "1.3.1"
   },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true,

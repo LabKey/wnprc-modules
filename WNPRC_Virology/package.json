@@ -16,14 +16,14 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@labkey/api": "1.56.1-fb-package-updates-12-8.0",
+    "@labkey/api": "1.56.1",
     "react": "18.3.1",
     "react-bootstrap": "2.10.10",
     "react-dom": "18.3.1",
     "react-select": "5.10.2"
   },
   "devDependencies": {
-    "@labkey/build": "10.1.6-fb-package-updates-12-8.1",
+    "@labkey/build": "10.1.6",
     "@types/react": "18.3.31",
     "@types/react-bootstrap": "1.1.0",
     "@types/react-dom": "18.3.7"

@@ -23,7 +23,18 @@
                         </fk>
                     </column>
                     <column columnName="Cage">
+                        <columnTitle>Cage Old</columnTitle>
                         <displayWidth>40</displayWidth>                        
+                    </column>
+                    <column columnName="cageNew">
+                        <displayWidth>40</displayWidth>
+                        <columnTitle>Cage</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+                        </fk>
                     </column>
                     <column columnName="remark">
                         <displayWidth>250</displayWidth>

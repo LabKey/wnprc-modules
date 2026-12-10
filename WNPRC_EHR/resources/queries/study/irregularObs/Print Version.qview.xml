@@ -12,6 +12,7 @@
       <!--</column>-->
       <column name="Room"/>
       <column name="Cage"/>
+      <column name="cageNew"/>
       <column name="Id"/>
       <column name="date"/>
       <column name="userid"/>
@@ -30,6 +31,7 @@
        <sort column="DateOnly" descending="true"/>
        <sort column="Room"/>
        <sort column="Cage"/>
+       <sort column="cageNew"/>
    </sorts>
    <filters>
        <filter column="isIrregular" operator="eq" value="true"/>

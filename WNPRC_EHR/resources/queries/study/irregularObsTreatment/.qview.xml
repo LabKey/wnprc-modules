@@ -12,6 +12,7 @@
       <!--</column>-->
       <column name="room"/>
       <column name="cage"/>
+      <column name="cageNew"/>
       <column name="Id"/>
       <column name="date"/>
       <column name="type"/>

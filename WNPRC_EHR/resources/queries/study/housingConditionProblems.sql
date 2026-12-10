@@ -6,7 +6,7 @@
 select
 h.id,
 h.room,
-h.cage,
+h.cageNew,
 h.cond,
 h.id.numRoommates.numRoommates as numRoommates,
 CASE

@@ -15,13 +15,13 @@
  */
 SELECT
   r.room,
-  count(DISTINCT c.cage) as TotalCages,
+  count(DISTINCT c.cage_object_id) as TotalCages,
   count(DISTINCT h.cage) as CagesUsed,
-  count(DISTINCT c.cage) - count(DISTINCT h.cage) as CagesEmpty,
+  count(DISTINCT c.cage_object_id) - count(DISTINCT h.cage) as CagesEmpty,
   count(DISTINCT h.id) as TotalAnimals
 
 FROM ehr_lookups.rooms r
-LEFT JOIN ehr_lookups.cage c ON (r.room = c.room)
-LEFT JOIN study.housing h ON (r.room=h.room AND (c.cage=h.cage OR (c.cage is null and h.cage is null)) AND COALESCE(h.enddate, now()) >= now())
+LEFT JOIN cageui.cagesInRoom c ON (r.room = c.room)
+LEFT JOIN study.housing h ON (r.room=h.room AND (c.cage_object_id=h.cage OR (c.cage_object_id is null and h.cage is null)) AND COALESCE(h.enddate, now()) >= now())
 
 GROUP BY r.room

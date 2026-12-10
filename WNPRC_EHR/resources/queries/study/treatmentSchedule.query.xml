@@ -76,6 +76,12 @@
                     </column>
                     <column columnName="Cage">
                         <displayWidth>40</displayWidth>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+                        </fk>
                     </column>
                     <column columnName="dataset">
                         <isHidden>true</isHidden>

@@ -41,7 +41,7 @@ FROM(
         wsaouter.id as id,
         max(wsaouter.date) AS MostRecentWaterConditionDate,
         max(wsaouter.id.dataset.activehousing.room) AS room,
-        max(wsaouter.id.dataset.activehousing.cage) AS cage,
+        max(wsaouter.id.dataset.activehousing.cage.display_name) AS cage,
 
     FROM study.waterScheduledAnimals wsaouter
     WHERE wsaouter.qcstate.publicdata = true AND wsaouter.condition IS NOT NULL

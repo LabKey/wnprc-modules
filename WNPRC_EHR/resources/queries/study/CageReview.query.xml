@@ -40,12 +40,6 @@
                     <column columnName="CageHeight">
                         <columnTitle>Height of Cage</columnTitle>
                     </column>
-                    <column columnName="joinToCage">
-                        <columnTitle>Can Join To These Cage(s)</columnTitle>
-                    </column>
-                    <column columnName="JoinedCage">
-                        <columnTitle>Joined Cage(s)</columnTitle>
-                    </column>
                     <column columnName="ReqHeight">
                         <columnTitle>Min. Height Required</columnTitle>
                     </column>

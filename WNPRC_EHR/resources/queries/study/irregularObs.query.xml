@@ -30,8 +30,19 @@
                           <fkColumnName>Room</fkColumnName>
                         </fk>
                     </column>
+                    <column columnName="cageNew">
+                        <displayWidth>40</displayWidth>
+                        <columnTitle>Cage</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+                        </fk>
+                    </column>
                     <column columnName="cage">
                         <displayWidth>40</displayWidth>
+                        <columnTitle>Cage Old</columnTitle>
                     </column>
                     <column columnName="remark">
                         <displayWidth>250</displayWidth>

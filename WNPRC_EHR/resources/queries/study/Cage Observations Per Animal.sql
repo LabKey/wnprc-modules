@@ -11,34 +11,37 @@
  *
  *        ** NOTE: WITHOUT A FILTER, THIS QUERY COULD TAKE A WHILE TO RUN **
  */
-
 SELECT
-housing.Id,
-housing.date as inDate,
-housing.endDate as outDate,
-housing.room.area as area,
-cage_obs.*
-from study.housing as housing
+    housing.Id,
+    housing.date AS inDate,
+    housing.endDate AS outDate,
+    housing.room.area AS area,
+    co.*,
+    'cage' AS obsType
+FROM study.housing AS housing
+         JOIN ehr.cage_observations AS co
+              ON co.room = housing.room
+                  AND co.cage = housing.cage
+                  AND (
+                     (housing.endDate IS NULL OR housing.endDate >= co.date)
+                         AND housing.date <= co.date
+                     )
 
-LEFT JOIN
-(
-  SELECT * FROM ehr.cage_observations as co
-  WHERE (co.cage IS NOT NULL) --Select only cage observations, not room obs
-) as cage_obs
+UNION ALL
 
-ON (
-  (cage_obs.cage = housing.cage)
-  AND
-  (cage_obs.room = housing.room)
-  AND (
-    (
-      (housing.endDate >= cage_obs.date)
-      OR
-      (housing.endDate IS NULL)
-    )
-    AND
-    (housing.date <= cage_obs.date)
-  )
-)
-
-WHERE cage_obs.objectid IS NOT NULL
+-- All housing periods with matching cageNew observations
+SELECT
+    housing.Id,
+    housing.date AS inDate,
+    housing.endDate AS outDate,
+    housing.room.area AS area,
+    co.*,
+    'cageNew' AS obsType
+FROM study.housing AS housing
+         JOIN ehr.cage_observations AS co
+              ON co.room = housing.room
+                  AND co.cageNew = housing.cageNew
+                  AND (
+                     (housing.endDate IS NULL OR housing.endDate >= co.date)
+                         AND housing.date <= co.date
+                     )

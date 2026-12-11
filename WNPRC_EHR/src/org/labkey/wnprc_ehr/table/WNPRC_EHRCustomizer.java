@@ -18,6 +18,8 @@ package org.labkey.wnprc_ehr.table;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.labkey.api.collections.CaseInsensitiveHashSet;
 import org.labkey.api.data.AbstractTableInfo;
 import org.labkey.api.data.BaseColumnInfo;
 import org.labkey.api.data.ColumnInfo;
@@ -37,14 +39,19 @@ import org.labkey.api.data.WrappedColumn;
 import org.labkey.api.ehr.EHRService;
 import org.labkey.api.exp.api.StorageProvisioner;
 import org.labkey.api.ldk.table.AbstractTableCustomizer;
+import org.labkey.api.query.DefaultSchema;
 import org.labkey.api.query.ExprColumn;
 import org.labkey.api.query.FieldKey;
+import org.labkey.api.query.LookupForeignKey;
+import org.labkey.api.query.QueryDefinition;
+import org.labkey.api.query.QueryException;
 import org.labkey.api.query.QueryForeignKey;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.security.User;
 import org.labkey.api.security.permissions.AdminPermission;
 import org.labkey.api.study.Dataset;
+import org.labkey.api.study.DatasetTable;
 import org.labkey.api.study.Study;
 import org.labkey.api.study.StudyService;
 import org.labkey.api.util.GUID;
@@ -60,12 +67,15 @@ import org.labkey.wnprc_ehr.security.permissions.WNPRCAnimalRequestsEditPermissi
 import org.labkey.wnprc_ehr.security.permissions.WNPRCAnimalRequestsViewPermission;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
 {
     protected static final Logger _log = LogManager.getLogger(WNPRC_EHRCustomizer.class);
+    private final Map<Container, DefaultSchema> _defaultSchemas = new HashMap<>();
     public WNPRC_EHRCustomizer()
     {
 
@@ -107,8 +117,12 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
             else if (matches(table, "wnprc_ios_app", "session_log")) {
                 customizeSessionLogTable((AbstractTableInfo) table);
             }
-            else if (table.getName().equalsIgnoreCase("waterOrders"))
+            else if (table.getName().equalsIgnoreCase("waterOrders")) {
                 appendEnddateFuture((AbstractTableInfo) table, "enddate");
+            }
+            else if (table instanceof DatasetTable ds) {
+                appendHousingAtTimeCol(table.getUserSchema(), (AbstractTableInfo) ds, "date");
+            }
         }
     }
 
@@ -150,6 +164,117 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
                 }
             }
         }
+    }
+
+    private ColumnInfo getPkCol(TableInfo ti)
+    {
+        List<ColumnInfo> pks = ti.getPkColumns();
+        return (pks.size() != 1) ? null : pks.getFirst();
+    }
+
+    private boolean hasAnimalLookup(AbstractTableInfo ti)
+    {
+        var idCol = ti.getMutableColumn("Id");
+        return idCol != null && idCol.getFk() != null && idCol.getFk().getLookupTableName().equalsIgnoreCase("animal");
+    }
+
+    private boolean hasTable(AbstractTableInfo ti, @Nullable Container targetContainer, String schemaName, String queryName)
+    {
+        if (targetContainer == null)
+            targetContainer = ti.getUserSchema().getContainer();
+
+        UserSchema us = getUserSchema(ti, schemaName, targetContainer);
+        if (us == null)
+            return false;
+
+        CaseInsensitiveHashSet names = new CaseInsensitiveHashSet(us.getTableNames());
+        return names.contains(queryName);
+    }
+    private void appendHousingAtTimeCol(UserSchema ehrSchema, AbstractTableInfo ds, final String dateColName)
+    {
+        if (!hasTable(ds, ehrSchema.getContainer(), "study", "housing"))
+            return;
+
+        String name = "housingAtTime";
+        if (ds.getColumn(name, false) != null)
+            return;
+
+        final ColumnInfo pkCol = getPkCol(ds);
+        if (pkCol == null)
+            return;
+
+        ColumnInfo dateCol = ds.getColumn(dateColName);
+        if (dateCol == null)
+            return;
+
+        WrappedColumn col = new WrappedColumn(pkCol, name);
+        col.setLabel("Housing At Time");
+        col.setReadOnly(true);
+        col.setIsUnselectable(true);
+        col.setUserEditable(false);
+
+        if (!hasAnimalLookup(ds))
+            return;
+
+        final String targetSchemaName = ds.getUserSchema().getName();
+        final Container targetSchemaContainer = ds.getUserSchema().getContainer();
+        final User u = ds.getUserSchema().getUser();
+        final String schemaName = ds.getPublicSchemaName();
+        final String queryName = ds.getName();
+        final String ehrPath = ehrSchema.getContainer().getPath();
+
+        col.setFk(new LookupForeignKey(){
+            @Override
+            public TableInfo getLookupTableInfo()
+            {
+                String name = queryName + "_housingAtTime";
+                UserSchema targetSchema = ds.getUserSchema().getDefaultSchema().getUserSchema(targetSchemaName);
+                QueryDefinition qd = QueryService.get().createQueryDef(u, targetSchemaContainer, targetSchema, name);
+                qd.setSql("SELECT\n" +
+                        "sd." + pkCol.getFieldKey().toSQLString() + ",\n" +
+                        "cast((\n" +
+                        "  SELECT group_concat(DISTINCT h.room, chr(10)) as room FROM \"" + ehrPath + "\".study.Housing h\n" +
+                        "  WHERE sd.id = h.id AND h.date <= sd." + dateColName + " AND (sd." + dateColName + " < h.enddateTimeCoalesced" + " OR d.death = h.enddateTimeCoalesced" + ")\n" +
+                        "  AND h.qcstate.publicdata = true\n" +
+                        ") as varchar) as RoomAtTime,\n" +
+                        "cast((\n" +
+                        "  SELECT group_concat(DISTINCT h.cageNew, chr(10)) as cage FROM \"" + ehrPath + "\".study.Housing h\n" +
+                        "  WHERE sd.id = h.id AND h.date <= sd." + dateColName + " AND (sd." + dateColName + " < h.enddateTimeCoalesced" + " OR d.death = h.enddateTimeCoalesced" + ")\n" +
+                        "  AND h.qcstate.publicdata = true\n" +
+                        ") as varchar) as CageAtTime,\n" +
+                        "FROM \"" + schemaName + "\".\"" + queryName + "\" sd " +
+                        "LEFT JOIN \"" + ehrPath + "\".study.demographics d ON (d.id = sd.id)\n");
+                qd.setIsTemporary(true);
+
+                List<QueryException> errors = new ArrayList<>();
+                TableInfo ti = qd.getTable(errors, true);
+                if (!errors.isEmpty() || ti == null)
+                {
+                    _log.warn("Error creating housing at time lookup table for: {}.{} in container: {}", schemaName, queryName, targetSchema.getContainer().getPath());
+                    for (QueryException e : errors)
+                    {
+                        _log.error("Lookup table QueryException: {}", e.getMessage(), e);
+                    }
+                }
+                if (ti == null)
+                {
+                    return null;
+                }
+
+                var roomAtTime = (BaseColumnInfo)ti.getColumn("RoomAtTime");
+                if (ti instanceof AbstractTableInfo)
+                    roomAtTime.setFk(new QueryForeignKey(getUserSchema((AbstractTableInfo) ti, "ehr_lookups"), null, "rooms", "room", "room"));
+                else
+                    _log.error("Table is not AbstractTableInfo: {}", ti.getPublicName());
+
+                ((BaseColumnInfo)ti.getColumn(pkCol.getName())).setHidden(true);
+                ((BaseColumnInfo)ti.getColumn(pkCol.getName())).setKeyField(true);
+
+                return ti;
+            }
+        });
+
+        ds.addColumn(col);
     }
 
     private void customizeTasksTable(AbstractTableInfo ti)

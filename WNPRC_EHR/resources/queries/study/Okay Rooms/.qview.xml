@@ -1,0 +1,42 @@
+<!--
+  ~ /*
+  ~  * Copyright (c) 2026 Board of Regents of the University of Wisconsin System
+  ~  *
+  ~  * Licensed under the Apache License, Version 2.0 (the "License");
+  ~  * you may not use this file except in compliance with the License.
+  ~  * You may obtain a copy of the License at
+  ~  *
+  ~  *     http://www.apache.org/licenses/LICENSE-2.0
+  ~  *
+  ~  * Unless required by applicable law or agreed to in writing, software
+  ~  * distributed under the License is distributed on an "AS IS" BASIS,
+  ~  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~  * See the License for the specific language governing permissions and
+  ~  * limitations under the License.
+  ~  */
+  -->
+
+<customView xmlns="http://labkey.org/data/xml/queryCustomView">
+    <columns>
+        <column name="date"/>
+        <column name="room"/>
+        <column name="cageNew"/>
+        <column name="feces"/>
+        <column name="remark"/>
+        <column name="no_observations"/>
+        <column name="userid"/>
+        <column name="objectid"/>
+        <column name="rowid"/>
+        <column name="description"/>
+        <column name="parentid"/>
+        <column name="taskid"/>
+        <column name="container"/>
+        <column name="createdby"/>
+        <column name="created"/>
+        <column name="modifiedby"/>
+        <column name="modified"/>
+        <column name="lsid"/>
+        <column name="dateOnly"/>
+        <column name="QCState"/>
+    </columns>
+</customView>

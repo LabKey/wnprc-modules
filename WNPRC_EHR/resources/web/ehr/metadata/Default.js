@@ -1734,12 +1734,25 @@ EHR.Metadata.registerMetadata('Default', {
             cageNew: {
                 lookups: false,
                 formEditorConfig: roomFilteredCageConfig('room'),
-                buildDisplayString: function(config) {
-                    console.log("✅ buildDisplayString CALLED for cageNew");
-                    console.log("config:", config);
-
-                    // force a visible change to confirm
-                    return "DEBUG: " + config.value + " (display via buildDisplayString)";
+                getRenderer: function(col, meta, grid) {
+                    // same schema/query/columns the combo in roomFilteredCageConfig uses
+                    var store = EHR.ext.metaHelper.getLookupStore({
+                        lookup: {
+                            schemaName: 'cageui',
+                            queryName: 'cagesInRoom',
+                            keyColumn: 'cage_object_id',
+                            displayColumn: 'display_name'
+                        }
+                    });
+                    return function(value) {
+                        var rec = store.findExact("cage_object_id", value);
+                        if(rec !== -1 ){
+                            var idx = store.getAt(rec);
+                            if (!idx && grid && !store.fields)
+                                store.on('load', function(){ grid.getView().refresh(); }, null, {single: true});
+                            return Ext.util.Format.htmlEncode(idx ? idx.get('display_name') : value);
+                        }
+                    };
                 },/*
                 columnConfig: {
                     renderer: function(value, meta, record, rowIndex, colIndex, store) {

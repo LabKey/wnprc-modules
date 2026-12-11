@@ -290,10 +290,10 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
                 public void renderGridCellContents(RenderContext ctx, HtmlWriter out)
                 {
                     Integer rowId = (Integer) ctx.get(new FieldKey(getBoundColumn().getFieldKey().getParent(), "rowid"));
-                    String taskId = (String) ctx.get(new FieldKey(getBoundColumn().getFieldKey().getParent(), "taskid"));
+                    String taskId = ctx.get(new FieldKey(getBoundColumn().getFieldKey().getParent(), "taskid")).toString();
                     String formType = (String) ctx.get(new FieldKey(getBoundColumn().getFieldKey().getParent(), "formtype"));
 
-                    if (isExt4Form("form", formType))
+                    if (formType != null && isExt4Form("form", formType))
                     {
                         ActionURL url = new ActionURL("ehr", "dataEntryFormDetails.view", us.getContainer());
                         if ("Research Ultrasounds".equalsIgnoreCase(formType)) {

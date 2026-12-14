@@ -35,7 +35,6 @@ import java.util.Collection;
 import static org.labkey.api.util.DOM.A;
 import static org.labkey.api.util.DOM.Attribute.href;
 import static org.labkey.api.util.DOM.at;
-import static org.labkey.api.util.DOM.createHtml;
 
 public class AttachmentDisplayColumnFactory implements DisplayColumnFactory
 {
@@ -74,7 +73,7 @@ public class AttachmentDisplayColumnFactory implements DisplayColumnFactory
                     if (index++ > 0) {
                         html.append(", ");
                     }
-                    html.append(createHtml(A(at(href, r.getHref(ctx.getViewContext())), r.getName())));
+                    html.append(A(at(href, r.getHref(ctx.getViewContext())), r.getName()));
                 }
             }
             else

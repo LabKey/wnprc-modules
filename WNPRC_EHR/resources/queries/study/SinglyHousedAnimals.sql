@@ -6,7 +6,7 @@
 PARAMETERS (EntryDate TIMESTAMP)
 
 
-SELECT Id, date, enddate, room, cage, cond  from study.housing h
+SELECT Id, date, enddate, room, cageNew, cond  from study.housing h
 
 
 WHERE

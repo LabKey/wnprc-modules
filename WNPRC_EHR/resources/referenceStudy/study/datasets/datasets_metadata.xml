@@ -13942,11 +13942,25 @@
       </column>
       <column columnName="cage">
         <datatype>varchar</datatype>
-        <columnTitle>Cage</columnTitle>
+        <columnTitle>Cage Old</columnTitle>
         <rangeURI>http://www.w3.org/2001/XMLSchema#string</rangeURI>
         <url replaceMissing="blankValue"><![CDATA[/wnprc_ehr/cageDetails.view?
                             room=${room}&
                             cage=${cage}&]]></url>
+        <facetingBehavior>ALWAYS_OFF</facetingBehavior>
+        <scale>0</scale>
+      </column>
+      <column columnName="cageNew">
+        <datatype>varchar</datatype>
+        <columnTitle>Cage</columnTitle>
+        <rangeURI>http://www.w3.org/2001/XMLSchema#string</rangeURI>
+        <url replaceMissing="blankValue"><![CDATA[/wnprc_ehr/cageDetails.view?room=${room}&cage=${cageNew}&]]></url>
+        <fk>
+          <fkDbSchema>cageui</fkDbSchema>
+          <fkTable>cages</fkTable>
+          <fkColumnName>objectid</fkColumnName>
+          <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+        </fk>
         <facetingBehavior>ALWAYS_OFF</facetingBehavior>
         <scale>0</scale>
       </column>

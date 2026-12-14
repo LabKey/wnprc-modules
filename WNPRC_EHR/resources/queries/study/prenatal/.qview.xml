@@ -9,6 +9,7 @@
        <column name="sire" />
        <column name="room" />
        <column name="cage" />
+       <column name="cageNew" />
        <column name="conception" />
        <column name="remark" />
        <column name="qcstate" />

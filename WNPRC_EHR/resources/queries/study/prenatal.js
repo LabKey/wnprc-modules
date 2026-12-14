@@ -38,8 +38,8 @@ function setDescription(row, helper){
         description.push('Sire: '+row.sire);
     if(row.room)
         description.push('Room: '+row.room);
-    if(row.cage)
-        description.push('Cage: '+row.cage);
+    if(row.cageNew)
+        description.push('Cage: '+row.cageNew);
     if(row.conception)
         description.push('Conception: '+row.conception);
 

@@ -54,22 +54,6 @@ exports.init = function (EHR) {
         }
     });
 
-    //NOTE: this is getting passed the LK errors object, rather than the EHR wrapper
-    // This table should no longer be used with new cageUI cages table. Leaving for now.
-    EHR.Server.TriggerManager.registerHandlerForQuery(EHR.Server.TriggerManager.Events.BEFORE_UPSERT, 'ehr', 'cage', function (helper, scriptErrors, row) {
-        //pad cage to 4 digits if numeric
-        if (row.cage && !isNaN(row.cage)) {
-            row.cage = EHR.Server.Utils.padDigits(row.cage, 4);
-        }
-
-        if (row.room)
-            row.room = row.room.toLowerCase();
-
-        row.location = row.room;
-        if (row.cage)
-            row.location += '-' + row.cage;
-    });
-
     EHR.Server.TriggerManager.registerHandlerForQuery(EHR.Server.TriggerManager.Events.INIT, 'study', 'treatment_order', function (event, helper) {
         helper.setScriptOptions({
             removeTimeFromDate: true,

@@ -677,7 +677,9 @@ EHR.Metadata.registerMetadata('Default', {
                 editorConfig: {
                     plugins: ['ehr-usereditablecombo']
                 }
-            }
+            },
+            cageNew: {shownInGrid: false, lookups: false, formEditorConfig: roomFilteredCageConfig('room')}
+
         },
         'Parasitology Results': {
             organism: {

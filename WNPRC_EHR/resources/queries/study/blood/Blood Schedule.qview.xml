@@ -58,7 +58,7 @@
     </columns>
    <sorts>
        <sort column="Id/curLocation/room_order"/>
-       <sort column="Id/curLocation/cage"/>
+       <sort column="Id/curLocation/cage/cage_number"/>
        <sort column="date" descending="false"/>
        <sort column="Id" descending="false"/>
    </sorts>

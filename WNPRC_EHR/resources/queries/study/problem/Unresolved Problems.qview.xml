@@ -24,6 +24,6 @@
     </filters>
     <sorts>
         <sort column="Id/curLocation/room"/>
-        <sort column="Id/curLocation/cage"/>
+        <sort column="Id/curLocation/cage/cage_number"/>
     </sorts>
 </customView>

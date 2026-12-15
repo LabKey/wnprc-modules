@@ -27,7 +27,7 @@
    <sorts>
        <sort column="date" descending="true"/>
        <sort column="Id/curLocation/room"/>
-       <sort column="Id/curLocation/cage"/>
+       <sort column="Id/curLocation/cage/cage_number"/>
    </sorts>
   <filters>
       <filter column="date" operator="dateeq" value="+0d" />

@@ -20,7 +20,7 @@ SELECT
     taskid AS taskid,
     project AS projectCoalesced,
     Id AS Id,
-    room || '-' || cage  AS location,
+    location  AS location,
     date AS date,
     dateOrdered AS dateOrdered,
     startDateCoalesced AS startDateCoalesced,

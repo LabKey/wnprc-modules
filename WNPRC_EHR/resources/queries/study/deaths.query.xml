@@ -44,6 +44,12 @@
                     </column>
                     <column columnName="cageattime">
                         <columnTitle>Cage At Time</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>display_name</fkDisplayColumnName>
+                        </fk>
                     </column>
                     <column columnName="objectid">
                         <columnTitle>Key</columnTitle>

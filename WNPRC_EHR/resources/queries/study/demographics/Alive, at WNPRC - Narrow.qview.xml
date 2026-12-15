@@ -27,7 +27,7 @@
             </properties>
         </column>
 
-        <column name="Id/curLocation/cond">
+        <column name="Id/curLocation/cond/final_condition">
             <properties>
                 <property name="columnTitle" value="Condition"/>
             </properties>
@@ -49,6 +49,6 @@
     </filters>
     <sorts>
         <sort column="Id/curLocation/room" descending="false"/>
-        <sort column="Id/curLocation/cage" descending="false"/>
+        <sort column="Id/curLocation/cage/cage_number" descending="false"/>
     </sorts>
 </customView>

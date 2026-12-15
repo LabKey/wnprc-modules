@@ -9,7 +9,7 @@
 SELECT
 
   h1.id,
-  group_concat(DISTINCT h1.cond) as condition,
+  group_concat(DISTINCT h1.condNew.final_condition) as condition,
   count(DISTINCT h2.Id) AS NumRoommates,
   group_concat(DISTINCT h2.Id) as Roommates
 

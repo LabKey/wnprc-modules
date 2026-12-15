@@ -16,16 +16,6 @@
                             <fkColumnName>Id</fkColumnName>
                         </fk>
                     </column>
-                    <column columnName="Id::goal">
-                        <columnTitle>Goals For Day</columnTitle>
-
-                        <url>/wnprc_ehr/cageDetails.view?
-                            room=${room}&amp;
-                            cage=${cage}&amp;
-                        </url>
-
-
-                    </column>
                     <column columnName="qcstate">
                         <fk>
                             <fkDbSchema>core</fkDbSchema>

@@ -6,7 +6,7 @@
 PARAMETERS (EntryDate TIMESTAMP)
 
 
-SELECT Id, date, enddate, room, cageNew, cond  from study.housing h
+SELECT Id, date, enddate, room, cageNew, condNew  from study.housing h
 
 
 WHERE
@@ -20,4 +20,4 @@ and
 /* entered date must be less than records enddate */
 ENTRYDATE >= h.date
 and
-h.cond like '%s%'
+h.condNew.final_condition like '%s%'

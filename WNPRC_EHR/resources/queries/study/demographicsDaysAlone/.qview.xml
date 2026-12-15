@@ -40,6 +40,6 @@
         <!--<sort column="id" descending="false"/>-->
         <sort column="DaysAlone" descending="true"/>
         <sort column="Id/curLocation/room" descending="false"/>
-        <sort column="Id/curLocation/cage" descending="false"/>
+        <sort column="Id/curLocation/cage/cage_number" descending="false"/>
     </sorts>
 </customView>

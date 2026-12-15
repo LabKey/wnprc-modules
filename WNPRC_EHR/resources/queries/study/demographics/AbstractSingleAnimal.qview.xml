@@ -31,7 +31,7 @@
         </column>
 
         <column name="Id/CurrentBehavior/currentBehaviors"/>
-        <column name="Id/curLocation/cond">
+        <column name="Id/curLocation/cond/final_condition">
             <properties>
                 <property name="columnTitle" value="Condition"/>
             </properties>

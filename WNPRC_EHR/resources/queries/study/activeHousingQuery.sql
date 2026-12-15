@@ -14,7 +14,7 @@ group_concat(DISTINCT h.condNew) as cond,
 group_concat(DISTINCT h.remark) as remark,
 group_concat(DISTINCT h.reason) as reason,
 group_concat(DISTINCT h.performedby) as performedby,
-group_concat(DISTINCT h.restraintType) as restraintType,
+group_concat(DISTINCT h.restraintType) as restraintType
 FROM Housing h
 WHERE h.enddate is null and h.qcstate.publicdata = true
-group by h.id
+group by h.id;

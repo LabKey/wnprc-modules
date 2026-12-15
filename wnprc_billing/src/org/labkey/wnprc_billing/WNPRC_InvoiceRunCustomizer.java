@@ -16,6 +16,7 @@
 package org.labkey.wnprc_billing;
 
 import org.labkey.api.data.AbstractTableInfo;
+import org.labkey.api.data.Container;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.UrlColumn;
 import org.labkey.api.data.WrappedColumn;
@@ -39,8 +40,9 @@ public class WNPRC_InvoiceRunCustomizer extends AbstractTableCustomizer
 
     private static DetailsURL invoiceItemsUrl(TableInfo ti, String queryName)
     {
-        ActionURL url = PageFlowUtil.urlProvider(QueryUrls.class).urlExecuteQuery(ti.getUserSchema().getContainer(), "wnprc_billing", queryName);
-        return new DetailsURL(url, "query.runId~eq", FieldKey.fromParts("rowId"));
+        Container c = ti.getUserSchema().getContainer();
+        ActionURL url = PageFlowUtil.urlProvider(QueryUrls.class).urlExecuteQuery(c, "wnprc_billing", queryName);
+        return new DetailsURL(url, "query.runId~eq", FieldKey.fromParts("rowId")).setContainerContext(c);
     }
 
     private void addViewJetInvoiceItems(TableInfo ti)

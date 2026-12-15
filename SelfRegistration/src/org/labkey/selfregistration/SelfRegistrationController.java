@@ -92,7 +92,6 @@ public class SelfRegistrationController extends SpringActionController
         private String institution;
         private String project;
         private String reason;
-        private String hostname;
 
         public String getAssignedTo()
         {
@@ -202,16 +201,6 @@ public class SelfRegistrationController extends SpringActionController
         public void setReason(String reason)
         {
             this.reason = reason;
-        }
-
-        public String getHostname()
-        {
-            return hostname;
-        }
-
-        public void setHostname(String hostname)
-        {
-            this.hostname = hostname;
         }
     }
 

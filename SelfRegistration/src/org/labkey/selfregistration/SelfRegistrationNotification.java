@@ -26,7 +26,7 @@ import org.labkey.api.util.LinkBuilder;
 import org.labkey.api.util.MailHelper;
 
 import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.util.Date;
 import org.labkey.api.util.PageFlowUtil;
 import org.labkey.api.view.ActionURL;
 

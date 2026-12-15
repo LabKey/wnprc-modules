@@ -47,6 +47,8 @@ import org.labkey.api.ehr.EHRService;
 import org.labkey.api.ehr.demographics.AnimalRecord;
 import org.labkey.api.ehr.security.EHRDataAdminPermission;
 import org.labkey.api.ehr.security.EHRSecurityEscalator;
+import org.labkey.api.exp.list.ListDefinition;
+import org.labkey.api.exp.list.ListService;
 import org.labkey.api.ldk.notification.NotificationService;
 import org.labkey.api.module.Module;
 import org.labkey.api.module.ModuleLoader;
@@ -139,6 +141,12 @@ public class TriggerScriptHelper {
     private Container getContainer()
     {
         return container;
+    }
+
+    // Trigger scripts on this list call in from the list's own container
+    private @Nullable ListDefinition getProjectRequestList()
+    {
+        return ListService.get().getList(getContainer(), "WNPRC Colony Records Project Number Request Form");
     }
 
     private TableInfo getTableInfo(String schema, String query)
@@ -902,10 +910,10 @@ public class TriggerScriptHelper {
         }
     }
 
-    public void sendProjectNotification(Integer key, String hostName){
+    public void sendProjectNotification(Integer key){
         _log.info("Using java helper to send email for project request record: "+key);
         Module ehr = ModuleLoader.getInstance().getModule("EHR");
-        ProjectRequestNotification notification = new ProjectRequestNotification(ehr,key,user,hostName);
+        ProjectRequestNotification notification = new ProjectRequestNotification(ehr,key,user,getProjectRequestList());
         Container ehrContainer =  ContainerManager.getForPath("/WNPRC/EHR");
         notification.sendManually(ehrContainer,user);
     }
@@ -2494,11 +2502,11 @@ public class TriggerScriptHelper {
     }
 
 
-    public void sendProjectNotification(String hostName){
+    public void sendProjectNotification(){
 
         _log.info("Using java helper to send email for project request record: ");
         Module ehr = ModuleLoader.getInstance().getModule("EHR");
-        ProjectRequestNotification notification = new ProjectRequestNotification(ehr,user,hostName);
+        ProjectRequestNotification notification = new ProjectRequestNotification(ehr,user,getProjectRequestList());
         Container ehrContainer =  ContainerManager.getForPath("/WNPRC/EHR");
         notification.sendManually(ehrContainer,user);
     }

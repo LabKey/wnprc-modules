@@ -18,7 +18,10 @@ package org.labkey.wnprc_ehr.notification;
 import jakarta.mail.Address;
 import jakarta.mail.Message;
 import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.Nullable;
 import org.labkey.api.data.Container;
+import org.labkey.api.exp.list.ListDefinition;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.ldk.notification.NotificationService;
 import org.labkey.api.module.Module;
 import org.labkey.api.module.ModuleLoader;
@@ -38,28 +41,26 @@ public class ProjectRequestNotification extends AbstractEHRNotification
 {
     public Integer rowId;
     public User currentUser;
-    public String hostName;
+    private @Nullable ListDefinition _list;
 
     public ProjectRequestNotification(Module owner)
     {
         super(owner);
     }
 
-    public ProjectRequestNotification(Module owner, User currentuser, String hostname)
+    public ProjectRequestNotification(Module owner, User currentuser, @Nullable ListDefinition list)
     {
         super(owner);
-        //rowId = key;
         currentUser = currentuser;
-        hostName = hostname;
-
+        _list = list;
     }
-    public ProjectRequestNotification(Module owner, Integer key, User currentuser, String hostname)
+
+    public ProjectRequestNotification(Module owner, Integer key, User currentuser, @Nullable ListDefinition list)
     {
         super(owner);
         rowId = key;
         currentUser = currentuser;
-        hostName = hostname;
-
+        _list = list;
     }
 
     @Override
@@ -100,17 +101,11 @@ public class ProjectRequestNotification extends AbstractEHRNotification
                 AbstractEHRNotification._timeFormat.format(now) +
                 ".</p>");
 
-        msg.append("<p>Click <a href=\"" +
-                hostName +
-                "/list/WNPRC/WNPRC_Units/IT/Public/details.view?listId=1679&pk=" +
-                rowId +
-                "\">here</a> to review the request.</p>");
-
-        msg.append("<p>View all of the project requests " +
-                "<a href=\"" +
-                hostName +
-                "/list/WNPRC/WNPRC_Units/IT/Public/grid.view?listId=1679\"" +
-                " >here</a>.</p>");
+        if (_list != null)
+        {
+            msg.append("<p>Click ").append(EmailLinks.link("here", _list.urlDetails(rowId))).append(" to review the request.</p>");
+            msg.append("<p>View all of the project requests ").append(EmailLinks.link("here", _list.urlShowData())).append(".</p>");
+        }
 
         return msg.toString();
     }

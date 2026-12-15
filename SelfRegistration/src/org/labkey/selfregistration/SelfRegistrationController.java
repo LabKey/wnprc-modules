@@ -236,8 +236,6 @@ public class SelfRegistrationController extends SpringActionController
         // takes the form data and inserts a new issue into the issue tracker (value of issueDefName)
         public static void saveIssue(User user, Container container, SelfRegistrationForm form)
         {
-            String hostname = form.getHostname();
-
             Map<String, Object> row = new CaseInsensitiveHashMap<>();
             row.put("Title", form.getTitle());
             row.put("AssignedTo", form.getAssignedTo());
@@ -269,7 +267,7 @@ public class SelfRegistrationController extends SpringActionController
                     Map<String,Object> formresult = results.get(0);
                     id = formresult.get("IssueId").toString();
 
-                    SelfRegistrationNotification t = new SelfRegistrationNotification(id,hostname);
+                    SelfRegistrationNotification t = new SelfRegistrationNotification(id);
                     t.sendManually(container,user);
                 }
                 else

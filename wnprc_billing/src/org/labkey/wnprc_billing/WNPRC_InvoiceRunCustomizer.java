@@ -21,6 +21,9 @@ import org.labkey.api.data.UrlColumn;
 import org.labkey.api.data.WrappedColumn;
 import org.labkey.api.ldk.table.AbstractTableCustomizer;
 import org.labkey.api.query.DetailsURL;
+import org.labkey.api.query.FieldKey;
+import org.labkey.api.query.QueryUrls;
+import org.labkey.api.util.PageFlowUtil;
 import org.labkey.api.view.ActionURL;
 
 public class WNPRC_InvoiceRunCustomizer extends AbstractTableCustomizer
@@ -34,6 +37,12 @@ public class WNPRC_InvoiceRunCustomizer extends AbstractTableCustomizer
         addDownloadWorkdayCSV(tableInfo);
     }
 
+    private static DetailsURL invoiceItemsUrl(TableInfo ti, String queryName)
+    {
+        ActionURL url = PageFlowUtil.urlProvider(QueryUrls.class).urlExecuteQuery(ti.getUserSchema().getContainer(), "wnprc_billing", queryName);
+        return new DetailsURL(url, "query.runId~eq", FieldKey.fromParts("rowId"));
+    }
+
     private void addViewJetInvoiceItems(TableInfo ti)
     {
         String colName = "viewJETInvoice";
@@ -45,9 +54,7 @@ public class WNPRC_InvoiceRunCustomizer extends AbstractTableCustomizer
             wrappedColumnPDF.setLabel("View JET Invoice");
 
             wrappedColumnPDF.setDisplayColumnFactory(colInfo -> {
-                String url = "/query/executeQuery.view?schemaName=wnprc_billing&" +
-                        "query.queryName=jetInvoiceItems&query.runId~eq=${rowId}";
-                UrlColumn urlColumn = new UrlColumn(DetailsURL.fromString(url, ti.getUserSchema().getContainer()), "View JET");
+                UrlColumn urlColumn = new UrlColumn(invoiceItemsUrl(ti, "jetInvoiceItems"), "View JET");
                 urlColumn.setName(colName);
                 return urlColumn;
             });
@@ -88,9 +95,7 @@ public class WNPRC_InvoiceRunCustomizer extends AbstractTableCustomizer
             wrappedColumnPDF.setLabel("View Workday Invoice");
 
             wrappedColumnPDF.setDisplayColumnFactory(colInfo -> {
-                String url = "/query/executeQuery.view?schemaName=wnprc_billing&" +
-                        "query.queryName=workdayInvoiceItems&query.runId~eq=${rowId}";
-                UrlColumn urlColumn = new UrlColumn(DetailsURL.fromString(url, ti.getUserSchema().getContainer()), "View Workday");
+                UrlColumn urlColumn = new UrlColumn(invoiceItemsUrl(ti, "workdayInvoiceItems"), "View Workday");
                 urlColumn.setName(colName);
                 return urlColumn;
             });

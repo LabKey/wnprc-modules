@@ -20,18 +20,21 @@ import org.labkey.api.data.Container;
 import org.labkey.api.data.ContainerManager;
 import org.labkey.api.module.Module;
 import org.labkey.api.module.ModuleLoader;
+import org.labkey.api.query.QueryUrls;
 import org.labkey.api.security.User;
+import org.labkey.api.util.LinkBuilder;
 import org.labkey.api.util.MailHelper;
 
 import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.util.Date;
+import org.labkey.api.util.PageFlowUtil;
+import org.labkey.api.view.ActionURL;
 
 import static org.labkey.api.search.SearchService._log;
 
 public class SelfRegistrationNotification
 {
     public String rowId;
-    public String hostName;
 
     protected final static SimpleDateFormat _dateTimeFormat = new SimpleDateFormat("yyyy-MM-dd kk:mm");
     protected final static SimpleDateFormat _dateFormat = new SimpleDateFormat("yyyy-MM-dd");
@@ -39,15 +42,12 @@ public class SelfRegistrationNotification
     protected static String _recepientEmails = "";
     protected final static String _fromEmail = "ehr-do-not-reply@primate.wisc.edu";
     protected final static String _issueTrackerDefName = "userregistrations";
-    protected static String _issueTrackerFolderName = "";
 
     public static Module srModule = ModuleLoader.getInstance().getModule(SelfRegistrationModule.NAME);
 
-    public SelfRegistrationNotification(String rowid, String hostname)
+    public SelfRegistrationNotification(String rowid)
     {
         rowId = rowid;
-        hostName = hostname;
-        _issueTrackerFolderName = srModule.getModuleProperties().get(SelfRegistrationModule.ISSUE_TRACKER_FOLDER_LOCATION).getEffectiveValue(ContainerManager.getRoot());
         _recepientEmails = srModule.getModuleProperties().get(SelfRegistrationModule.EMAIL_NOTIFICATION_SEND_TO_LIST).getEffectiveValue(ContainerManager.getRoot());
     }
 
@@ -71,7 +71,7 @@ public class SelfRegistrationNotification
         return "[EHR Services] New Self Registration Form Submitted on " + _dateTimeFormat.format(new Date());
     }
 
-    public String getMessageBodyHTML()
+    public String getMessageBodyHTML(Container issueContainer)
     {
         final StringBuilder msg = new StringBuilder();
         Date now = new Date();
@@ -81,17 +81,10 @@ public class SelfRegistrationNotification
                 _timeFormat.format(now) +
                 ".</p>");
 
-        msg.append("<p>Click <a href=\"" +
-                hostName +
-                "/issues/" + _issueTrackerFolderName + "/details.view?issueId=" +
-                rowId +
-                "\">here</a> to review the request.</p>");
-
-        msg.append("<p>View all of the self registrations " +
-                "<a href=\"" +
-                hostName +
-                "/query/" + _issueTrackerFolderName + "/executeQuery.view?schemaName=issues&query.queryName=" + _issueTrackerDefName + "\"" +
-                " >here</a>.</p>");
+        ActionURL details = new ActionURL("issues", "details", issueContainer).addParameter("issueId", rowId);
+        ActionURL all = PageFlowUtil.urlProvider(QueryUrls.class).urlExecuteQuery(issueContainer, "issues", _issueTrackerDefName);
+        msg.append("<p>Click ").append(LinkBuilder.simpleLink("here", details.getURIString())).append(" to review the request.</p>");
+        msg.append("<p>View all of the self registrations ").append(LinkBuilder.simpleLink("here", all.getURIString())).append(".</p>");
 
         return msg.toString();
     }
@@ -99,7 +92,7 @@ public class SelfRegistrationNotification
     public void sendManually (Container container, User user)
     {
         //Collection<UserPrincipal> recipients = getRecipients(container);
-        sendMessage(getEmailSubject(container),getMessageBodyHTML(),user,container);
+        sendMessage(getEmailSubject(container),getMessageBodyHTML(container),user,container);
 
     }
 

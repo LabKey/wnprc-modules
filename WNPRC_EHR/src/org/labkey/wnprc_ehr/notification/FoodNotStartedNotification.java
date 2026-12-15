@@ -21,10 +21,12 @@ import org.labkey.api.data.SimpleFilter;
 import org.labkey.api.data.Sort;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
+import org.labkey.api.view.ActionURL;
 import java.time.LocalTime;
 import java.util.Date;
 
@@ -118,9 +120,12 @@ public class FoodNotStartedNotification extends AbstractEHRNotification
         {
             msg.append("<p><b>WARNING: There are "+ count + " food deprives that are scheduled for today but have not started</b><br>");
             if (schedule != null){
-                msg.append("<a href='" + getExecuteQueryUrl(c, "study", "FoodDeprivesProblems", "Scheduled") + "&query.schedule~in="+ schedule + "&query.sort=-schedule/title'>Click here to view this list</a></p>\n");
+                ActionURL url = getExecuteQueryUrl(c, "study", "FoodDeprivesProblems", "Scheduled");
+                url.addParameter("query.schedule~in", schedule);
+                url.addParameter("query.sort", "-schedule/title");
+                msg.append(EmailLinks.link("Click here to view this list", url)).append("</p>\n");
             }else {
-                msg.append("<a href='" + getExecuteQueryUrl(c, "study", "FoodDeprivesProblems", "Scheduled") + "'>Click here to view this list</a></p>\n");
+                msg.append(EmailLinks.link("Click here to view this list", getExecuteQueryUrl(c, "study", "FoodDeprivesProblems", "Scheduled"))).append("</p>\n");
             }
         }
     }

@@ -17,13 +17,14 @@
 %>
 
 <%@ page import="org.labkey.api.data.ContainerManager" %>
+<%@ page import="org.labkey.api.query.QueryUrls" %>
 <%@ page import="org.labkey.api.view.ActionURL" %>
 <%@ page import="org.labkey.googledrive.GoogleDriveController" %>
 <%@ page import="org.labkey.googledrive.GoogleDriveSchema" %>
 <%@ page extends="org.labkey.api.jsp.JspBase" %>
 <%
     ActionURL addURL = new ActionURL(GoogleDriveController.AddAccountPage.class, getContainer());
-    String manageURL = getContextPath() + "/query/" + ContainerManager.getHomeContainer().getEncodedPath() + "/executeQuery.view?schemaName=" + GoogleDriveSchema.NAME + "&query.queryName=service_accounts";
+    ActionURL manageURL = urlProvider(QueryUrls.class).urlExecuteQuery(ContainerManager.getHomeContainer(), GoogleDriveSchema.NAME, "service_accounts");
     /*String enableURL= new ActionURL(WNPRC_EHRController.ScheduleReports.class, getContainer()).toString();*/
 %>
 <p>

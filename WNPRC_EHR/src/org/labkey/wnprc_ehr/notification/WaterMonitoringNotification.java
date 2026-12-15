@@ -25,12 +25,14 @@ import org.labkey.api.data.ConvertHelper;
 import org.labkey.api.data.SimpleFilter;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
 import org.labkey.api.util.PageFlowUtil;
 import org.labkey.api.util.logging.LogHelper;
+import org.labkey.api.view.ActionURL;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -206,7 +208,10 @@ public class WaterMonitoringNotification extends AbstractEHRNotification
                 }
             }
             msg.append("</table>");
-            msg.append("<p><a href='" + getExecuteQueryUrl(c, "study", "waterTotalByDateWithWeight", null) + "&query.date~dateeq=" + AbstractEHRNotification._dateFormat.format(cal.getTime()) +"&query.mlsPerKg~lt=20'>Click here to view them</a><br>\n\n");
+            ActionURL url = getExecuteQueryUrl(c, "study", "waterTotalByDateWithWeight", null);
+            url.addParameter("query.date~dateeq", AbstractEHRNotification._dateFormat.format(cal.getTime()));
+            url.addParameter("query.mlsPerKg~lt", "20");
+            msg.append("<p>").append(EmailLinks.link("Click here to view them", url)).append("<br>\n\n");
             msg.append("<hr>\n\n");
         }
     }
@@ -351,8 +356,12 @@ public class WaterMonitoringNotification extends AbstractEHRNotification
                     msg.append(htmlTable);
                 }
             }
-            msg.append("<br><a href='" + getExecuteQueryUrl(c,"study","waterScheduleCoalesced","Scheduled")+"&query.param.StartDate="+roundedMax+"&query.param.NumDays=" + 1 +
-                    "&query.dateOrdered~lte="+currentTime+ "&query.dateOrdered~dategte="+roundedMax+"'>Click here to view schedule waters</a></p>");
+            ActionURL url = getExecuteQueryUrl(c, "study", "waterScheduleCoalesced", "Scheduled");
+            url.addParameter("query.param.StartDate", roundedMax.toString());
+            url.addParameter("query.param.NumDays", 1);
+            url.addParameter("query.dateOrdered~lte", currentTime.toString());
+            url.addParameter("query.dateOrdered~dategte", roundedMax.toString());
+            msg.append("<br>").append(EmailLinks.link("Click here to view schedule waters", url)).append("</p>");
         }
     }
 

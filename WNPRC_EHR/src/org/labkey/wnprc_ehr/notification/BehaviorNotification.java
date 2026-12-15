@@ -25,6 +25,7 @@ import org.labkey.api.data.Sort;
 import org.labkey.api.data.SqlSelector;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryDefinition;
@@ -33,6 +34,7 @@ import org.labkey.api.query.QueryService;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.security.User;
 import org.labkey.api.util.PageFlowUtil;
+import org.labkey.api.view.ActionURL;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -121,8 +123,7 @@ public class BehaviorNotification extends ColonyAlertsNotification
         long total = ts.getRowCount();
         msg.append("<b>Behavior Cases:</b><p>");
         msg.append("There are " + total + " active behavior cases.  ");
-        String url = getExecuteQueryUrl(c, "study", "cases", "Active Behavior Cases");
-        msg.append("<a href='" + url + "'>Click here to view them</a>");
+        msg.append(EmailLinks.link("Click here to view them", getExecuteQueryUrl(c, "study", "cases", "Active Behavior Cases")));
         msg.append("<hr>");
     }
 
@@ -135,8 +136,7 @@ public class BehaviorNotification extends ColonyAlertsNotification
         {
             msg.append("<b>Conflicting Pair IDs:</b><p>");
             msg.append("There are " + total + " pairing records with conflicting pairIds.  If this occurs, there is a bug in data entry which could cause unusual results when viewing the data.  If you see this, please contact the site administrator.  ");
-            String url = getExecuteQueryUrl(c, "study", "pairingIdConflicts", null);
-            msg.append("<a href='" + url + "'>Click here to view them</a>");
+            msg.append(EmailLinks.link("Click here to view them", getExecuteQueryUrl(c, "study", "pairingIdConflicts", null)));
             msg.append("<hr>");
         }
     }
@@ -151,8 +151,8 @@ public class BehaviorNotification extends ColonyAlertsNotification
         long total = ts.getRowCount();
         msg.append("<b>Single Housed Animals:</b><p>");
         msg.append("There are " + total + " animals that have been single housed for at least 30 days.  ");
-        String url = getExecuteQueryUrl(c, "study", "demographicsDaysAlone", null, filter) + "&query.sort=-DaysAlone";
-        msg.append("<a href='" + url + "'>Click here to view them</a>");
+        ActionURL url = getExecuteQueryUrl(c, "study", "demographicsDaysAlone", null, filter).addParameter("query.sort", "-DaysAlone");
+        msg.append(EmailLinks.link("Click here to view them", url));
         msg.append("<hr>");
     }
 
@@ -164,8 +164,7 @@ public class BehaviorNotification extends ColonyAlertsNotification
         if (total > 0)
         {
             msg.append("<b>There are " + total + " animals with temporary separations, but there is no subsequent pairing observation to indicate a reunite, permanent separation, new pair formation, etc.  These may need attention.</b><p>");
-            String url = getExecuteQueryUrl(c, "study", "pairingSeparations", null);
-            msg.append("<a href='" + url + "'>Click here to view them</a>");
+            msg.append(EmailLinks.link("Click here to view them", getExecuteQueryUrl(c, "study", "pairingSeparations", null)));
             msg.append("<hr>");
         }
     }
@@ -200,17 +199,21 @@ public class BehaviorNotification extends ColonyAlertsNotification
         if (rows.size() > 0)
         {
             msg.append("<b>There are " + rows.size() + " animals with differences in pairing since the previous day.  Note, this considers full pairs vs. non-full pairs only (ie. grooming contact is treated as non-paired).  It considers housing at midnight of the days in question.</b>  ");
-            String url = getExecuteQueryUrl(c, "study", "pairDifferences", null) + "&query.changeType~isnonblank&query.changeType~neq=Group Members Changed&query.param.Date1=" + _dateFormat.format(date1.getTime()) + "&query.param.Date2=" + _dateFormat.format(date2.getTime());
+            ActionURL url = getExecuteQueryUrl(c, "study", "pairDifferences", null);
+            url.addParameter("query.changeType~isnonblank", "");
+            url.addParameter("query.changeType~neq", "Group Members Changed");
+            url.addParameter("query.param.Date1", _dateFormat.format(date1.getTime()));
+            url.addParameter("query.param.Date2", _dateFormat.format(date2.getTime()));
 
-            msg.append("<a href='" + url + "'>Click here to view them</a><p>");
+            msg.append(EmailLinks.link("Click here to view them", url)).append("<p>");
 
             msg.append("<table border=1 style='border-collapse: collapse;'>");
             msg.append("<tr style='font-weight: bold;'><td>Id</td><td>Animals In Cage</td><td>Current Room</td><td>Current Cage</td><td>Change Type</td><td>Previous Room</td><td>Previous Cage</td><td>Pair Observations Entered On Date</td></tr>");
 
             for (Map<String, Object> row : rows)
             {
-                String animalUrl = getParticipantURL(c, (String)row.get("Id"));
-                msg.append("<tr><td><a href='" + animalUrl + "'>" + row.get("Id") + "</a></td><td>" + (row.get("animalsInCage1") == null ? "" : row.get("animalsInCage1")) + "</td><td>" + row.get("room1") + "</td><td>" + (row.get("cage1") == null ? "" : row.get("cage1")) + "</td><td>" + row.get("changeType") + "</td><td>" + (row.get("room2") == null ? "" : row.get("room2")) + "</td><td>" + (row.get("cage2") == null ? "" : row.get("cage2")) + "</td><td>" + row.get("pairObservations") + "</td></tr>");
+                ActionURL animalUrl = getParticipantURL(c, (String)row.get("Id"));
+                msg.append("<tr><td>" + EmailLinks.link((String)row.get("Id"), animalUrl) + "</td><td>" + (row.get("animalsInCage1") == null ? "" : row.get("animalsInCage1")) + "</td><td>" + row.get("room1") + "</td><td>" + (row.get("cage1") == null ? "" : row.get("cage1")) + "</td><td>" + row.get("changeType") + "</td><td>" + (row.get("room2") == null ? "" : row.get("room2")) + "</td><td>" + (row.get("cage2") == null ? "" : row.get("cage2")) + "</td><td>" + row.get("pairObservations") + "</td></tr>");
             }
 
             msg.append("</table>");
@@ -236,19 +239,15 @@ public class BehaviorNotification extends ColonyAlertsNotification
             .append("<table border=1 style='border-collapse: collapse;'>")
             .append("<tr style='font-weight: bold;'><td>Category</td><td># Animals</td><td>Previous Value ")
             .append(lastRunDate == null ? "" : "(" + _dateFormat.format(lastRunDate) + ")").append("</td></tr>");
-        final String urlBase = getExecuteQueryUrl(c, "study", "demographics", "By Location");
+        final ActionURL urlBase = getExecuteQueryUrl(c, "study", "demographics", "By Location");
 
         ts.forEach(rs -> {
             String category = rs.getString("category");
             msg.append("<tr><td>")
                 .append(category)
-                .append("</td><td><a href='")
-                .append(urlBase)
-                .append("&query.Id/numPaired/category~eq=")
-                .append(category)
-                .append("'>")
-                .append(rs.getInt("totalAnimals"))
-                .append("</a></td><td>");
+                .append("</td><td>")
+                .append(EmailLinks.link(String.valueOf(rs.getInt("totalAnimals")), urlBase.clone().addParameter("query.Id/numPaired/category~eq", category)))
+                .append("</td><td>");
 
             if (oldValueMap.has(category))
             {

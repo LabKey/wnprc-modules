@@ -17,7 +17,7 @@
                     <column columnName="Id/curLocation/room">
                         <columnTitle>Room</columnTitle>
                     </column>
-                    <column columnName="Id/curLocation/cage">
+                    <column columnName="Id/curLocation/cage/display_name">
                         <columnTitle>Cage</columnTitle>
                     </column>
                     <column columnName="dateOrdered">

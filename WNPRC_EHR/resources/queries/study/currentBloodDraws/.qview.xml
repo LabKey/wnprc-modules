@@ -4,7 +4,7 @@
         <column name="species" />
         <column name="date" />
         <column name="Id/curLocation/room"/>
-        <column name="Id/curLocation/cage"/>
+        <column name="Id/curLocation/cage/display_name"/>
         <column name="status" />
         <column name="quantity" />
         <!--<column name="minDate" />-->

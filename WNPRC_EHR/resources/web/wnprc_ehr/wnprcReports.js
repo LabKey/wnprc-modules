@@ -454,7 +454,7 @@ EHR.reports.irregularObs = function(panel, tab){
         schemaName: 'study',
         queryName: queryName,
         title: "Irregular Observations" + title,
-        sort: 'room,cage,-date',
+        sort: 'room,cageNew/cage_number,-date',
         titleField: 'Id',
         filters: filterArray.nonRemovable,
         removeableFilters: filterArray.removable
@@ -487,7 +487,7 @@ EHR.reports.irregularObsTreatment = function(panel, tab){
         queryName: queryName,
         title: "Obs/Treatments" + title,
         titleField: 'Id',
-        sort: 'room,cage,-date',
+        sort: 'room,cageNew/cage_number,-date',
         filters: filterArray.nonRemovable,
         removeableFilters: filterArray.removable
     });

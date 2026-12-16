@@ -69,8 +69,8 @@ const AnimalInfoPane: React.FunctionComponent<PaneProps> = props => {
             <tr>
               <td>Cage</td>
               <td>
-                <a href={animalInfo["_labkeyurl_Id/curLocation/cage"]} target={"_blank"}>
-                  {animalInfo["Id/curLocation/cage"]}
+                <a href={animalInfo["_labkeyurl_Id/curLocation/cage/display_name"]} target={"_blank"}>
+                  {animalInfo["Id/curLocation/cage/display_name"]}
                 </a>
               </td>
             </tr>

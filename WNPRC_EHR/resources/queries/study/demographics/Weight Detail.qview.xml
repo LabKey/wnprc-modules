@@ -11,7 +11,7 @@
                 <property name="columnTitle" value="Room"/>
             </properties>
         </column>
-        <column name="Id/curLocation/cage">
+        <column name="Id/curLocation/cage/display_name">
             <properties>
                 <property name="columnTitle" value="Cage"/>
             </properties>

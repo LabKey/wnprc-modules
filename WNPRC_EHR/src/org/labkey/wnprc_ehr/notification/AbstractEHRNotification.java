@@ -37,11 +37,6 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Map;
 
-/**
- * User: bimber
- * Date: 12/19/12
- * Time: 7:32 PM
- */
 abstract public class AbstractEHRNotification extends AbstractNotification
 {
     protected final static Logger log = LogManager.getLogger(AbstractEHRNotification.class);
@@ -130,25 +125,5 @@ abstract public class AbstractEHRNotification extends AbstractNotification
         map.save();
 
         //PropertyManager.saveProperties(map);
-    }
-
-    protected String getParameterUrlString(Map<String, Object> params)
-    {
-        StringBuilder sb = new StringBuilder();
-        for (String key : params.keySet())
-        {
-            sb.append("&query.param.").append(key).append("=");
-            if (params.get(key) instanceof Date)
-            {
-                sb.append(_dateFormat.format(params.get(key)));
-            }
-            else
-            {
-                sb.append(params.get(key));
-            }
-        }
-
-
-        return sb.toString();
     }
 }

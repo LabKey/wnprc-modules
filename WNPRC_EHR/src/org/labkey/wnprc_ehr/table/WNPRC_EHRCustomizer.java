@@ -23,6 +23,7 @@ import org.labkey.api.data.BaseColumnInfo;
 import org.labkey.api.data.ColumnInfo;
 import org.labkey.api.data.CompareType;
 import org.labkey.api.data.Container;
+import org.labkey.api.data.ContainerManager;
 import org.labkey.api.data.DataColumn;
 import org.labkey.api.data.DbSchema;
 import org.labkey.api.data.DbSchemaType;
@@ -37,6 +38,7 @@ import org.labkey.api.data.WrappedColumn;
 import org.labkey.api.ehr.EHRService;
 import org.labkey.api.exp.api.StorageProvisioner;
 import org.labkey.api.ldk.table.AbstractTableCustomizer;
+import org.labkey.api.module.ModuleLoader;
 import org.labkey.api.query.ExprColumn;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryForeignKey;
@@ -47,6 +49,7 @@ import org.labkey.api.security.permissions.AdminPermission;
 import org.labkey.api.study.Dataset;
 import org.labkey.api.study.Study;
 import org.labkey.api.study.StudyService;
+import org.labkey.api.util.DOM;
 import org.labkey.api.util.GUID;
 import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.HtmlStringBuilder;
@@ -56,6 +59,7 @@ import org.labkey.api.util.StringExpressionFactory;
 import org.labkey.api.view.ActionURL;
 import org.labkey.api.writer.HtmlWriter;
 import org.labkey.dbutils.api.SimplerFilter;
+import org.labkey.wnprc_ehr.WNPRC_EHRModule;
 import org.labkey.wnprc_ehr.security.permissions.WNPRCAnimalRequestsEditPermission;
 import org.labkey.wnprc_ehr.security.permissions.WNPRCAnimalRequestsViewPermission;
 
@@ -1301,6 +1305,51 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
 
     }
 
+    private static final String ASSIGNS_PRIVATE_FOLDER_PROPERTY = "AssignsSecureMessageBoardPrivateFolder";
+    private static final String ASSIGNS_RESTRICTED_FOLDER_PROPERTY = "AssignsSecureMessageBoardRestrictedFolder";
+
+    private static Container getEHRContainer(RenderContext ctx)
+    {
+        Container ehr = EHRService.get().getEHRStudyContainer(ctx.getContainer());
+        return ehr != null ? ehr : ctx.getContainer();
+    }
+
+    // The same module properties animal_requests.js uses to create the threads
+    private static HtmlString threadLink(RenderContext ctx, String folderProperty, String rowIdColumn)
+    {
+        Object rowId = ctx.get(rowIdColumn);
+        if (rowId == null)
+            return HtmlString.EMPTY_STRING;
+
+        String text = rowId.toString();
+        String boardPath = ModuleLoader.getInstance().getModule(WNPRC_EHRModule.NAME).getModuleProperties().get(folderProperty).getEffectiveValue(ctx.getContainer());
+        Container board = boardPath == null ? null : ContainerManager.getForPath(boardPath);
+        if (board == null)
+            return HtmlString.of(text);
+
+        ActionURL url = new ActionURL("announcements", "thread", board)
+                .addParameter("rowId", text)
+                .addParameter("update", 1)
+                .addReturnUrl(new ActionURL(WNPRC_EHRModule.CONTROLLER_NAME, "dataEntry", getEHRContainer(ctx)));
+        return LinkBuilder.simpleLink(text, url).getHtmlString();
+    }
+
+    private static HtmlString animalRequestEditLink(RenderContext ctx)
+    {
+        Container ehr = getEHRContainer(ctx);
+        ActionURL url = new ActionURL("ehr", "manageRecord", ehr)
+                .addParameter("schemaName", "wnprc")
+                .addParameter("queryName", "animal_requests")
+                .addParameter("viewName", "Animal Request")
+                .addParameter("title", "Animal Request")
+                .addParameter("keyField", "rowid")
+                .addParameter("key", String.valueOf(ctx.get("rowid")))
+                .addParameter("update", 1)
+                .addReturnUrl(new ActionURL(WNPRC_EHRModule.CONTROLLER_NAME, "dataEntry", ehr));
+        url.setFragment("topTab:AnimalRequestsTab");
+        return DOM.createHtml(DOM.A(DOM.at(DOM.Attribute.href, url, DOM.Attribute.style, "opacity: 1").cl("fa", "fa-pencil", "lk-dr-action-icon")));
+    }
+
     public static class InternalThreadIdColumn extends DataColumn {
         public InternalThreadIdColumn(ColumnInfo colInfo) {
             super(colInfo);
@@ -1313,17 +1362,7 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
         @Override
         public @NotNull HtmlString getFormattedHtml(RenderContext ctx)
         {
-            String link;
-            link = "<a href='" +
-                    ctx.getViewContext().getContextPath() +
-                    "/announcements/WNPRC/WNPRC_Units/Animal_Services/Assigns/Private/thread.view?rowId=" +
-                    ctx.get("internalthreadrowid").toString() +
-                    "&update=1&returnUrl=" +
-                    ctx.getViewContext().getContextPath() +
-                    "%2Fwnprc_ehr%2FWNPRC%2FEHR%2FdataEntry.view%3F'>" +
-                    ctx.get("internalthreadrowid").toString() +
-                    "</a>";
-            return HtmlString.unsafe(link);
+            return threadLink(ctx, ASSIGNS_PRIVATE_FOLDER_PROPERTY, "internalthreadrowid");
         }
 
     }
@@ -1339,17 +1378,7 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
         @Override
         public @NotNull HtmlString getFormattedHtml(RenderContext ctx)
         {
-            String link;
-            link = "<a href='" +
-                    ctx.getViewContext().getContextPath() +
-                    "/announcements/WNPRC/WNPRC_Units/Animal_Services/Assigns/Restricted/thread.view?rowId=" +
-                    ctx.get("externalthreadrowid").toString() +
-                    "&update=1&returnUrl=" +
-                    ctx.getViewContext().getContextPath() +
-                    "%2Fwnprc_ehr%2FWNPRC%2FEHR%2FdataEntry.view%3F'>" +
-                    ctx.get("externalthreadrowid").toString() +
-                    "</a>";
-            return HtmlString.unsafe(link);
+            return threadLink(ctx, ASSIGNS_RESTRICTED_FOLDER_PROPERTY, "externalthreadrowid");
         }
 
     }
@@ -1379,17 +1408,7 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
         @Override
         public @NotNull HtmlString getFormattedHtml(RenderContext ctx)
         {
-            String link;
-            link = "<a href='" +
-                    ctx.getViewContext().getContextPath() +
-                    "/announcements/WNPRC/WNPRC_Units/Animal_Services/Assigns/Private/thread.view?rowId=" +
-                    ctx.get("internalthreadrowid").toString() +
-                    "&update=1&returnUrl=" +
-                    ctx.getViewContext().getContextPath() +
-                    "%2Fwnprc_ehr%2FWNPRC%2FEHR%2FdataEntry.view%3F'>" +
-                    ctx.get("internalthreadrowid").toString() +
-                    "</a>";
-            return HtmlString.unsafe(link);
+            return threadLink(ctx, ASSIGNS_PRIVATE_FOLDER_PROPERTY, "internalthreadrowid");
         }
     }
     public static class ExternalThreadRowIdQCStateConditional extends DataColumn {
@@ -1403,17 +1422,7 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
         @Override
         public @NotNull HtmlString getFormattedHtml(RenderContext ctx)
         {
-            String link;
-            link = "<a href='" +
-                    ctx.getViewContext().getContextPath() +
-                    "/announcements/WNPRC/WNPRC_Units/Animal_Services/Assigns/Restricted/thread.view?rowId=" +
-                    ctx.get("externalthreadrowid").toString() +
-                    "&update=1&returnUrl=" +
-                    ctx.getViewContext().getContextPath() +
-                    "%2Fwnprc_ehr%2FWNPRC%2FEHR%2FdataEntry.view%3F'>" +
-                    ctx.get("externalthreadrowid").toString() +
-                    "</a>";
-            return HtmlString.unsafe(link);
+            return threadLink(ctx, ASSIGNS_RESTRICTED_FOLDER_PROPERTY, "externalthreadrowid");
         }
     }
 
@@ -1430,21 +1439,13 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
         @Override
         public @NotNull HtmlString getFormattedHtml(RenderContext ctx)
             {
-                String edit;
                 if (_currentUser.getUserId() == (Integer) ctx.get("createdBy"))
                 {
-                    edit = "<a class='fa fa-pencil lk-dr-action-icon' style='opacity: 1' href='" +
-                            ctx.getViewContext().getContextPath() +
-                            "/ehr/WNPRC/EHR/manageRecord.view?schemaName=wnprc&queryName=animal_requests&viewName=Animal%20Request&title=Animal%20Request&keyField=rowid&key=" +
-                            ctx.get("rowid").toString() +
-                            "&update=1&returnUrl=" +
-                            ctx.getViewContext().getContextPath() +
-                            "%2Fwnprc_ehr%2FWNPRC%2FEHR%2FdataEntry.view#topTab:AnimalRequestsTab'></a>";
+                    return animalRequestEditLink(ctx);
                 }
                 else {
-                    edit = "";
+                    return HtmlString.EMPTY_STRING;
                 }
-                return HtmlString.unsafe(edit);
             }
 
 
@@ -1458,15 +1459,7 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
         @Override
         public @NotNull HtmlString getFormattedHtml(RenderContext ctx)
         {
-            String edit;
-            edit = "<a class='fa fa-pencil lk-dr-action-icon' style='opacity: 1' href='" +
-                    ctx.getViewContext().getContextPath() +
-                    "/ehr/WNPRC/EHR/manageRecord.view?schemaName=wnprc&queryName=animal_requests&viewName=Animal%20Request&title=Animal%20Request&keyField=rowid&key=" +
-                    ctx.get("rowid").toString() +
-                    "&update=1&returnUrl=" +
-                    ctx.getViewContext().getContextPath() +
-                    "%2Fwnprc_ehr%2FWNPRC%2FEHR%2FdataEntry.view#topTab:AnimalRequestsTab'></a>";
-            return HtmlString.unsafe(edit);
+            return animalRequestEditLink(ctx);
         }
     }
 
@@ -1659,7 +1652,7 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
                 ExprColumn newCol = new ExprColumn(table, animal_history_link, sql, JdbcType.VARCHAR);
                 newCol.setLabel("Animal History Link");
                 newCol.setDescription("Provides a link to the animal history records given the animal ids that were selected.");
-                newCol.setURL(StringExpressionFactory.create(  us.getContainer().getPath() +   "/ehr-animalHistory.view?#subjects:${animalidstooffer}&inputType:multiSubject&showReport:0&activeReport:abstractReport"));
+                newCol.setURL(StringExpressionFactory.create(new ActionURL("ehr", "animalHistory", us.getContainer()).getLocalURIString() + "#subjects:${animalidstooffer}&inputType:multiSubject&showReport:0&activeReport:abstractReport"));
                 table.addColumn(newCol);
                 newCol.setDisplayColumnFactory(new DisplayColumnFactory()
                 {

@@ -23,11 +23,13 @@ import org.labkey.api.data.Results;
 import org.labkey.api.data.SimpleFilter;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.security.User;
 import org.labkey.api.util.HtmlString;
+import org.labkey.api.view.ActionURL;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -72,6 +74,7 @@ public class IrregularObsBehaviorNotification extends AbstractEHRNotification
         return "0 0 10,15 * * ?";
     }
 
+    @Override
     public String getCategory() {
         return "Behavior";
     }
@@ -193,12 +196,10 @@ public class IrregularObsBehaviorNotification extends AbstractEHRNotification
             return new StringBuilder("<strong>There was an error retrieving the data. Please alert the IDS team.</strong><br>");
         }
 
-        StringBuilder queryParams = new StringBuilder();
-        queryParams.append("&query.param.START_DATE=");
-        queryParams.append(startTime.format(queryDateFormat));
-        queryParams.append("&query.param.END_DATE=");
-        queryParams.append(endTime.format(queryDateFormat));
-        msg.append("<p><a href='" + getExecuteQueryUrl(c, "study", "behaviorRelatedIrregularObs", null) + queryParams + "'>Click here to view this list in EHR</a></p>");
+        ActionURL url = getExecuteQueryUrl(c, "study", "behaviorRelatedIrregularObs", null);
+        url.addParameter("query.param.START_DATE", startTime.format(queryDateFormat));
+        url.addParameter("query.param.END_DATE", endTime.format(queryDateFormat));
+        msg.append("<p>").append(EmailLinks.link("Click here to view this list in EHR", url)).append("</p>");
 
         return msg;
     }

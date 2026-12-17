@@ -21,6 +21,7 @@ import org.labkey.api.data.Container;
 import org.labkey.api.data.SimpleFilter;
 import org.labkey.api.data.TableInfo;
 import org.labkey.api.data.TableSelector;
+import org.labkey.api.ldk.notification.EmailLinks;
 import org.labkey.api.module.Module;
 import org.labkey.api.query.FieldKey;
 import org.labkey.api.query.QueryService;
@@ -110,7 +111,7 @@ public class FoodNotCompletedNotification extends AbstractEHRNotification
                 msg.append("<p><b>WARNING: There are " + overFoodDeprives + " food deprives that have started and are more than 22 hours open</b><br>");
                 if (overFoodDeprives > 0)
                 {
-                    msg.append("<a href='" + getExecuteQueryUrl(c, "study", "FoodDeprivesStarted", "Started") + "&query.hoursSinceStarted~gte=22'>Click here to view this list</a></p>\n");
+                    msg.append(EmailLinks.link("Click here to view this list", getExecuteQueryUrl(c, "study", "FoodDeprivesStarted", "Started").addParameter("query.hoursSinceStarted~gte", "22"))).append("</p>\n");
                 }
             }
         }

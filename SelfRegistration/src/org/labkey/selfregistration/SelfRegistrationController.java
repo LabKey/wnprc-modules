@@ -92,7 +92,6 @@ public class SelfRegistrationController extends SpringActionController
         private String institution;
         private String project;
         private String reason;
-        private String hostname;
 
         public String getAssignedTo()
         {
@@ -203,16 +202,6 @@ public class SelfRegistrationController extends SpringActionController
         {
             this.reason = reason;
         }
-
-        public String getHostname()
-        {
-            return hostname;
-        }
-
-        public void setHostname(String hostname)
-        {
-            this.hostname = hostname;
-        }
     }
 
     @IgnoresTermsOfUse
@@ -236,8 +225,6 @@ public class SelfRegistrationController extends SpringActionController
         // takes the form data and inserts a new issue into the issue tracker (value of issueDefName)
         public static void saveIssue(User user, Container container, SelfRegistrationForm form)
         {
-            String hostname = form.getHostname();
-
             Map<String, Object> row = new CaseInsensitiveHashMap<>();
             row.put("Title", form.getTitle());
             row.put("AssignedTo", form.getAssignedTo());
@@ -269,7 +256,7 @@ public class SelfRegistrationController extends SpringActionController
                     Map<String,Object> formresult = results.get(0);
                     id = formresult.get("IssueId").toString();
 
-                    SelfRegistrationNotification t = new SelfRegistrationNotification(id,hostname);
+                    SelfRegistrationNotification t = new SelfRegistrationNotification(id);
                     t.sendManually(container,user);
                 }
                 else

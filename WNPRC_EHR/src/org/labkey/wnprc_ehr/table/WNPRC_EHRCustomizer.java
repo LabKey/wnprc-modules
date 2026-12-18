@@ -120,9 +120,11 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
             else if (table.getName().equalsIgnoreCase("waterOrders")) {
                 appendEnddateFuture((AbstractTableInfo) table, "enddate");
             }
-            else if (table instanceof DatasetTable ds) {
+
+            if (table instanceof DatasetTable ds) {
                 appendHousingAtTimeCol(table.getUserSchema(), (AbstractTableInfo) ds, "date");
             }
+
         }
     }
 
@@ -196,8 +198,11 @@ public class WNPRC_EHRCustomizer extends AbstractTableCustomizer
             return;
 
         String name = "housingAtTime";
-        if (ds.getColumn(name, false) != null)
-            return;
+        if (ds.getColumn(name, false) != null){
+            ColumnInfo existing = ds.getColumn("housingAtTime", false);
+            if (existing != null)
+                ds.removeColumn(existing);
+        }
 
         final ColumnInfo pkCol = getPkCol(ds);
         if (pkCol == null)

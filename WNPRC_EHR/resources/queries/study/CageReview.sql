@@ -23,7 +23,7 @@ SELECT
   c.HeaviestWeight,
   c.weights,
   c.ReqSqFts,
-  round(c.sqft*c.cagesCounted, 1) as CageSqft,
+  round(c.sqft,1) as CageSqft,
   round(c.ReqSqFt, 1) as ReqSqFt,
 
   c.height as CageHeight,

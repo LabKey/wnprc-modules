@@ -40,14 +40,8 @@ public class WNPRCComplianceTrainingTest extends ComplianceTrainingTest
         SchemaHelper schemaHelper = new SchemaHelper(this);
         schemaHelper.createLinkedSchema(getProjectName(), "PublicSOPs", "/" + getProjectName(), null, "lists", null, null);
 
-        goToSchemaBrowser();
-        selectQuery("PublicSOPs", "SOPs");
-
-        waitForText(10000, "edit metadata");
-        clickAndWait(Locator.linkWithText("edit metadata"));
-        clickButton("Edit Source", defaultWaitForPage);
-        _ext4Helper.clickExt4Tab("XML Metadata");
-        setCodeEditorValue("metadataText", "<tables xmlns=\"http://labkey.org/data/xml\">\n" +
+        editQuerySourceAndProperties("PublicSOPs", "SOPs")
+                .setMetadataXml("<tables xmlns=\"http://labkey.org/data/xml\">\n" +
                 "  <table tableName=\"SOPs\" tableDbType=\"NOT_IN_DB\">\n" +
                 "    <columns>\n" +
                 "      <column columnName=\"PDF\">\n" +
@@ -67,9 +61,8 @@ public class WNPRCComplianceTrainingTest extends ComplianceTrainingTest
                 "      </column>\n" +
                 "    </columns>\n" +
                 "  </table>\n" +
-                "</tables>");
-        clickButton("Save", 0);
-        waitForElement(Locator.id("status").withText("Saved"));
+                "</tables>")
+                .clickSave();
     }
 
     @Test

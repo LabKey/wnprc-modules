@@ -3769,11 +3769,7 @@ public class WNPRC_EHRTest extends AbstractGenericEHRTest
 
     }
 
-    // Note: there is one flaw with this test below w.r.t the dates.
-    // the idea is to test two dates within the same day under a couple constraints,
-    // one is there can be no blood requests in the past, and another is it can only go up to 60 days into the future,
-    // so setting a date in the distant past or future is not possible, so we have to do a dynamic date using
-    // new Date() and offsetting the hours. If the first date happens to run within an hour before midnight, this test will fail.
+    // Blood requests can't be in the past or more than 60 days out, so pin both draws to fixed hours on a day 10 days ahead
     @Test
     public void testBloodDrawDoubleScheduleWarning() throws Exception
     {
@@ -3787,7 +3783,13 @@ public class WNPRC_EHRTest extends AbstractGenericEHRTest
         Double tubeVolOK = 1.0;
         Double quantityOK = tubeVolOK * numTubes;
         InsertRowsCommand bloodCmd = new InsertRowsCommand("study", "blood");
-        Date dt = prepareDate(new Date(), 10, 0);
+        Calendar drawDay = Calendar.getInstance();
+        drawDay.add(Calendar.DATE, 10);
+        drawDay.set(Calendar.HOUR_OF_DAY, 9);
+        drawDay.set(Calendar.MINUTE, 0);
+        drawDay.set(Calendar.SECOND, 0);
+        drawDay.set(Calendar.MILLISECOND, 0);
+        Date dt = drawDay.getTime();
         Integer requestPending = myReusableFunctions.getQCStateRowID("Request: Pending");
         Integer scheduled = myReusableFunctions.getQCStateRowID("Scheduled");
 
@@ -3813,7 +3815,7 @@ public class WNPRC_EHRTest extends AbstractGenericEHRTest
 
             }
         });
-        Date d2 = prepareDate(new Date(), 10, 1);
+        Date d2 = prepareDate(dt, 0, 1);
         bloodCmd.addRow(new HashMap<String, Object>()
         {
             {

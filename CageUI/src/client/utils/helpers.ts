@@ -19,17 +19,20 @@ import * as d3 from 'd3';
 import { zoomTransform } from 'd3';
 import { MutableRefObject } from 'react';
 import { ActionURL, Filter, Query, Security, Utils } from '@labkey/api';
-import { selectDistinctRows } from '@labkey/components';
+import { selectDistinctRows, selectRows } from '@labkey/components';
 
 import {
     AllHistoryData,
+    AnimalWeightInfo,
     Cage,
+    CageClassRecord,
     CageDirection,
     CageModification,
     CageModificationsType,
     CageMods,
     CageNumber,
     CageSvgId,
+    CageWeightResult,
     DefaultRackStringType,
     DefaultRackTypes,
     FetchRoomData,
@@ -43,7 +46,7 @@ import {
     LoadedSvgs,
     ModData,
     ModLocations,
-    ModTypes,
+    ModTypes, PerAnimalWeightCheck,
     PrevRoom,
     Rack,
     RackConditionOption,
@@ -59,7 +62,7 @@ import {
     RoomObject,
     RoomObjectStringType,
     RoomObjectTypes,
-    SessionLog,
+    SessionLog, SvgSizes,
     TemplateHistoryData,
     UnitLocations,
     UnitType
@@ -67,6 +70,7 @@ import {
 import {
     addModEntries,
     areAllRacksNonDefault,
+    areRackObjectIdsUnique,
     canOpenContextMenu,
     createEmptyUnitLoc,
     findCageInGroup,
@@ -80,9 +84,20 @@ import {
 import { CELL_SIZE, Modifications, roomSizeOptions, SVG_HEIGHT, SVG_WIDTH } from './constants';
 import { ExtraContext, LayoutSaveResult } from '../types/layoutEditorTypes';
 import { labkeyActionSelectWithPromise, saveRoomLayout } from '../api/labkeyActions';
-import { cageModLookup } from '../api/popularQueries';
-import { ConnectedCages, ConnectedRacks } from '../types/homeTypes';
+import {
+    fetchAllCageMods,
+    fetchAnimalsInActiveHousingCage,
+    fetchCageDimensions,
+    fetchCageSizeReq,
+    fetchDemographicsWeights,
+    fetchRackTypes
+} from '../api/popularQueries';
+import { ConnectedCages, ConnectedRacks, EHRCageMods } from '../types/homeTypes';
 
+
+export const zeroPadName = (num, places) => {
+    return(String(num).padStart(places, '0'));
+};
 
 export const isTemplateCreator = (user: Security.GetUserPermissionsResponse) => {
     return Security.hasEffectivePermission(user.container.effectivePermissions, 'org.labkey.cageui.security.permissions.CageUITemplateCreatorPermission');
@@ -98,6 +113,11 @@ export const isRoomModifier = (user: Security.GetUserPermissionsResponse) => {
 
 export const isCageModifier = (user: Security.GetUserPermissionsResponse) => {
     return Security.hasEffectivePermission(user.container.effectivePermissions, 'org.labkey.cageui.security.permissions.CageUIModificationEditorPermission');
+};
+
+export const canForceSubmit = (user: Security.GetUserPermissionsResponse) => {
+    if (!user || !user.container || !user.container.effectivePermissions) return false;
+    return Security.hasEffectivePermission(user.container.effectivePermissions, 'org.labkey.cageui.security.permissions.CageUIForceSubmitPermission');
 };
 
 // Converts JS date object to labkey java friendly date object so it can be mapped properly from JS -> Java
@@ -141,21 +161,35 @@ export const changeStyleProperty = (element: Element, property: string, newValue
     }
 };
 
-export const getSvgSize = async (type: RackTypes) => {
-    const config: Query.SelectDistinctOptions = {
-        schemaName: 'ehr_lookups',
-        queryName: 'cageui_item_types',
-        column: 'description',
-        filterArray: [Filter.create('value', type, Filter.Types.EQUAL)]
-    };
+let svgSizesPromise: Promise<SvgSizes[]> | null = null;
+let loadedSvgsPromise: Promise<LoadedSvgs> | null = null;
 
-    const res = await selectDistinctRows(config);
-
-    if (res.values.length === 1) {
-        return res.values[0];
+export const getSvgSize = async (type?: RackTypes): Promise<SvgSizes | SvgSizes[]> => {
+    if (!svgSizesPromise) {
+        const config: Query.SelectRowsOptions = {
+            schemaName: 'ehr_lookups',
+            queryName: 'cageui_item_types',
+            columns: ['description', 'value']
+        };
+        svgSizesPromise = labkeyActionSelectWithPromise(config)
+            .then((res) => {
+                if (res?.rows?.length) {
+                    return res.rows as SvgSizes[];
+                }
+                svgSizesPromise = null;
+                return [];
+            })
+            .catch((err) => {
+                svgSizesPromise = null;
+                throw err;
+            });
     }
 
-    return;
+    const allSizes = await svgSizesPromise;
+    if (type !== undefined) {
+        return allSizes.find(s => parseInt(s.value, 10) === type);
+    }
+    return allSizes;
 };
 
 // matches "string-number", if a match return the number
@@ -366,7 +400,8 @@ export const fetchRoomData = async (roomName: string, abortSignal?: AbortSignal)
         columns: [],
         filterArray: [
             Filter.create('room', roomName, Filter.Types.EQUALS),
-            Filter.create('end_date', null, Filter.Types.ISBLANK)
+            Filter.create('end_date', null, Filter.Types.ISBLANK),
+            Filter.create('QCState', '1', Filter.Types.EQUALS),
         ]
     };
 
@@ -469,7 +504,7 @@ export const fetchRoomData = async (roomName: string, abortSignal?: AbortSignal)
                     rowid: row.rowid,
                 }));
 
-                const layoutHistoryResults = await processRealLayoutHistory(layoutHistoryData);
+                const layoutHistoryResults = await processRealLayoutHistory(layoutHistoryData, abortSignal);
 
                 if (layoutHistoryResults.rejected.length > 0) {
                     throw new Error(`Error processing layout history for ${roomName}: \n ${layoutHistoryResults.rejected.join(`\n`)}`);
@@ -506,37 +541,46 @@ export const fetchRoomData = async (roomName: string, abortSignal?: AbortSignal)
 };
 
 const loadSvgs = async (): Promise<LoadedSvgs> => {
-    const loadedSvgs: LoadedSvgs = {};
-
-    const config: Query.SelectRowsOptions = {
-        schemaName: "ehr_lookups",
-        queryName: "cageui_svg_urls",
-        columns: ["value", "title"]
+    if (loadedSvgsPromise) {
+        return loadedSvgsPromise;
     }
 
-    const res = await labkeyActionSelectWithPromise(config);
-    if(res.rowCount > 0){
+    loadedSvgsPromise = (async () => {
+        const loadedSvgs: LoadedSvgs = {};
 
-        // Create all promises first
-        const promises = res.rows.map(row => {
-            return d3.svg(`${ActionURL.getContextPath()}${row.title}`).then((d) => {
-                if(!loadedSvgs[row.value]){ // cage templates
-                    loadedSvgs[row.value] = d.querySelector(`svg[id*=template]`);
-                }
-                if(!loadedSvgs[row.value]){ // room objects
-                    loadedSvgs[row.value] = d.querySelector('svg');
-                }
+        const config: Query.SelectRowsOptions = {
+            schemaName: "ehr_lookups",
+            queryName: "cageui_svg_urls",
+            columns: ["value", "title"]
+        };
+
+        const res = await labkeyActionSelectWithPromise(config);
+        if (res.rowCount > 0) {
+            const promises = res.rows.map(row => {
+                return d3.svg(`${ActionURL.getContextPath()}${row.title}`).then((d) => {
+                    if (!loadedSvgs[row.value]) { // cage templates
+                        loadedSvgs[row.value] = d.querySelector(`svg[id*=template]`);
+                    }
+                    if (!loadedSvgs[row.value]) { // room objects
+                        loadedSvgs[row.value] = d.querySelector('svg');
+                    }
+                });
             });
-        });
 
-        // Wait for all promises to complete
-        await Promise.all(promises);
-    }else{
-        console.error("Error finding cageUI Svgs")
-    }
+            await Promise.all(promises);
+        } else {
+            console.error("Error finding cageUI Svgs");
+            loadedSvgsPromise = null;
+        }
 
-    return loadedSvgs;
-}
+        return loadedSvgs;
+    })().catch((err) => {
+        loadedSvgsPromise = null;
+        throw err;
+    });
+
+    return loadedSvgsPromise;
+};
 
 
 // Adds the svgs from the saved layouts to the DOM. Mode edit is version displayed in the layout editor and view is the one in the home views.
@@ -596,8 +640,42 @@ export const addPrevRoomSvgs = async (
                 });
             });
         });
-
     };
+
+    /*
+        This function creates a container for the selected animal ID and returns it to be appended to the cage element.
+     */
+    const createAnimalContainer = (id: string, shape: d3.Selection<SVGElement, unknown, null, undefined>, idIdx: number) => {
+        const factor = 20;
+        // Create the SVG group element
+        const group = shape.append("g")
+            .attr("id", `animal-id-${id}`)
+
+        // Add the rectangle
+        group.append("rect")
+            .attr("id", "animal-id-container")
+            .attr("x", "3")
+            .attr("y", `${3 + (idIdx * factor)}`)
+            .attr("width", `${id.length * 6.8}`)
+            .attr("height", "16.23")
+            .attr("rx", "2.44")
+            .attr("ry", "2.44")
+            .style("fill", "#c5050c")
+            .style("stroke", "#c5050c")
+            .style("stroke-miterlimit", "10");
+
+        // Add the text element
+        group.append("text")
+            .attr("id", "animal-id")
+            .attr("transform", `translate(6.94 ${15.29 + (idIdx * factor)})`)
+            .style("fill", "#fff")
+            .style("font-family", "MyriadPro-Regular, 'Myriad Pro'")
+            .style("font-size", "12px")
+            .append("tspan")
+            .attr("x", "0")
+            .attr("y", "0")
+            .text(id);
+    }
 
     // this function renders the actual visible svg in some groups
     const createRackGroup = (parentGroup, rack: Rack, isSingleRack, groupRotation: GroupRotation) => {
@@ -635,6 +713,17 @@ export const addPrevRoomSvgs = async (
                     shape.select('[id=cageRect]')
                         .style("fill", '#878787')
                         .style("opacity", '0.7');
+                }
+                if(cage.animals){
+                    if(cage.animals.length > 3){
+                        // If animals in cage is more than 4 display a count of the animals in the cage
+                        createAnimalContainer(`${cage.animals.length} animals`, shape, 0)
+                    }else{
+                        // Display animal ids if count is less than 4
+                        cage.animals.forEach((animal, idx) => {
+                            createAnimalContainer(animal.id, shape, idx)
+                        })
+                    }
                 }
             }
 
@@ -753,6 +842,29 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
     let newMods: RoomMods = {};
     let roomObjNum = 1;
     const loadMods: boolean = !!prevRoom.modData;
+
+    const [svgSizes, rackTypesRows, availMods] = await Promise.all([
+        getSvgSize() as Promise<SvgSizes[]>,
+        fetchRackTypes(),
+        loadMods && prevRoom.modData.length > 0 ? fetchAllCageMods() : Promise.resolve([] as EHRCageMods[])
+    ]);
+
+    const rackTypesByRowId = new Map<number, any>();
+    const rackTypesByType = new Map<number, any>();
+    rackTypesRows.forEach((rt) => {
+        if (rt.rowid !== undefined && rt.rowid !== null) {
+            rackTypesByRowId.set(Number(rt.rowid), rt);
+        }
+        if (rt.type !== undefined && rt.type !== null) {
+            rackTypesByType.set(Number(rt.type), rt);
+        }
+    });
+
+    const modsByValue = new Map<string, EHRCageMods>();
+    availMods.forEach((am) => {
+        modsByValue.set(am.value, am);
+    });
+
     //check if a group exists for the groupId, if it does return, else create new group for the room
     const findOrAddGroup = (rackItem: FullObjectHistoryData): RackGroup => {
         // groupId is a single number so check if the GroupId string contains it
@@ -774,7 +886,7 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
     };
 
     //check if a rack exists for the rackId, if it does return, else create new rack for the group
-    const findOrAddRack = async (rackGroup: RackGroup, rackItem: FullObjectHistoryData): Promise<Rack> => {
+    const findOrAddRack = (rackGroup: RackGroup, rackItem: FullObjectHistoryData): Rack => {
         let rackIdNum: number;
         let rackObjectId;
         let extraContext: ExtraContext;
@@ -801,41 +913,33 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
             //create new rack if it doesn't exist
             let type: UnitType;
             let typeRowId;
-            const rackPrefix = prevRoom.isDefault ? 'default-rack' : 'rack';
 
             if (!prevRoom.isDefault && !rackItem.isGhost) {
                 typeRowId = rackData.rackType;
             }
 
-            // if default get base type, else get rack type from rack id
-            const optConfig = {
-                schemaName: 'cageui',
-                queryName: 'rack_types',
-                columns: ['rowid', 'type', 'displayName', 'size', 'manufacturer/value', 'manufacturer/title', 'stationary'],
-                filterArray: [
-                    Filter.create(prevRoom.isDefault || rackItem.isGhost ? 'type' : 'rowid', prevRoom.isDefault || rackItem.isGhost ? rackItem.objectType : typeRowId, Filter.Types.EQUALS)
-                ]
-            };
+            const matchedRackType = (prevRoom.isDefault || rackItem.isGhost)
+                ? rackTypesByType.get(Number(rackItem.objectType))
+                : rackTypesByRowId.get(Number(typeRowId));
 
-            const rackTypesData = await labkeyActionSelectWithPromise(optConfig);
-            if (rackTypesData.rowCount === 0) {
+            if (!matchedRackType) {
                 return;
             }
-            let rackEnumType: RackTypes = rackTypesData.rows[0].type;
+            let rackEnumType: RackTypes = matchedRackType.type;
             if(prevRoom.isDefault) {
-                rackEnumType = defaultTypeToRackType(rackTypesData.rows[0].type);
+                rackEnumType = defaultTypeToRackType(matchedRackType.type);
             }
             type = {
-                rowid: rackTypesData.rows[0].rowid as number,
-                displayName: rackTypesData.rows[0].displayName as string,
+                rowid: matchedRackType.rowid as number,
+                displayName: matchedRackType.displayName as string,
                 type: rackEnumType,
-                size: rackTypesData.rows[0].size,
+                size: matchedRackType.size,
                 manufacturer: {
-                    value: rackTypesData.rows[0]['manufacturer/value'],
-                    title: rackTypesData.rows[0]['manufacturer/title'],
+                    value: matchedRackType['manufacturer/value'],
+                    title: matchedRackType['manufacturer/title'],
                 },
                 isDefault: prevRoom.isDefault,
-                stationary: rackTypesData.rows[0].stationary,
+                stationary: matchedRackType.stationary,
             };
 
             rack = {
@@ -857,7 +961,7 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
         return rack;
     };
 
-    const addCageToRack = async (rack: Rack, rackItem: FullObjectHistoryData, group: RackGroup) => {
+    const addCageToRack = (rack: Rack, rackItem: FullObjectHistoryData, group: RackGroup) => {
         // only string for RackTypes, not DefaultRackTypes, since cageNum is used for location tracking which uses RackTypes
         let cageNumType: RoomItemStringType;
         let extraContext: ExtraContext;
@@ -890,7 +994,7 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
         if (rackItem.extraContext) {
             extraContext = JSON.parse(rackItem.extraContext);
         }
-        const svgSize = await getSvgSize(rack.type.type);
+        const svgSize = parseInt(svgSizes.find(size => parseInt(size.value) === rack.type.type).description);
 
         // This is where mods are loaded into state for the room
         if (loadMods && !rack.type.isDefault && rack.type.type !== RackTypes.GhostCage) {
@@ -902,13 +1006,11 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
                 [ModLocations.Direct]: []
             };
 
-            const availMods = await cageModLookup([], []);
-
             const prevMods = prevRoom.modData.filter((mod) => mod.cage === cageData.objectId);
             prevMods.forEach((mod) => {
                 // If Mod id exists in newMods we can skip adding it to newMods
-                if (!Object.keys(newMods).find(key => key === mod.modId)) {
-                    newMods[mod.modId] = availMods.find(am => am.value === mod.modification);
+                if (!(mod.modId in newMods)) {
+                    newMods[mod.modId] = modsByValue.get(mod.modification);
                 }
                 // if subId already exists add the mod to that subsection
                 if (cageMods[mod.location].find(m => m.subId === mod.subId)) {
@@ -940,6 +1042,7 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
             y: rackItem.yCoord - rack.y - group.y,
             size: svgSize,
             mods: cageMods,
+            animals: rackItem.animals
         };
 
         newUnitLocs[cageNumType].push({
@@ -951,11 +1054,10 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
         rack.cages.push(cage);
     };
 
-    const handleRackItem = async (rackItem: FullObjectHistoryData) => {
+    const handleRackItem = (rackItem: FullObjectHistoryData) => {
         const rackGroup: RackGroup = findOrAddGroup(rackItem);
-        const rack: Rack = await findOrAddRack(rackGroup, rackItem);
-        await addCageToRack(rack, rackItem, rackGroup);
-
+        const rack: Rack = findOrAddRack(rackGroup, rackItem);
+        addCageToRack(rack, rackItem, rackGroup);
     };
 
     // generates room object state for room objects from layout history data
@@ -977,7 +1079,7 @@ export const buildNewLocalRoom = async (prevRoom: PrevRoom): Promise<[Room, Unit
 
     for (const roomItem of prevRoom.cagingData) {
         if (isRackEnum(roomItem.objectType)) { // Room item is an enclosure for animals
-            await handleRackItem(roomItem);
+            handleRackItem(roomItem);
         } else { // Room item is something else in the room, ex. Door
             newLocalRoom.objects.push(generateRoomObj(roomItem));
         }
@@ -1407,7 +1509,16 @@ export const findConnectedRacks = (group: RackGroup, currRack: Rack, cage?: Cage
     return connections;
 };
 
-export const saveRoomHelper = async (room: Room, sessionLog: SessionLog, oldTemplateName?: string, prevRackCondition?: RackConditionOption): Promise<LayoutSaveResult> => {
+/*
+    Helper to prepare data before saving the room layout.
+
+    @param room The room layout to save
+    @param sessionLog Session log metadata to save to session log table
+    @param status QCState of the layout being submitted. Defaults to Completed (1). Used by mod changes paired with animal transfers.
+    @param oldTemplateName Previous template name to overwrite. Used when saving templates with updated names
+    @param prevRackCondition The condition of the previous rack to save. Used when changing racks within a room.
+ */
+export const saveRoomHelper = async (room: Room, sessionLog: SessionLog, oldTemplateName?: string, prevRackCondition?: RackConditionOption, status?: number): Promise<LayoutSaveResult> => {
     const newModData: CageMods[] = [];
 
     const roomName = room.name;
@@ -1423,7 +1534,14 @@ export const saveRoomHelper = async (room: Room, sessionLog: SessionLog, oldTemp
             roomName: roomName,
             reason: ['Cannot save room with mix of default racks and real racks']
         };
-        ;
+    }
+
+    if (!areRackObjectIdsUnique(room)) {
+        return {
+            success: false,
+            roomName: roomName,
+            reason: ['Cannot save room with duplicate racks. Each rack must have a unique objectId.']
+        };
     }
 
     // Create default mods for new rooms.
@@ -1500,12 +1618,12 @@ export const saveRoomHelper = async (room: Room, sessionLog: SessionLog, oldTemp
     let result: LayoutSaveResult;
 
     try {
-        const layoutSave = await saveRoomLayout(room, newModData, oldRoomName,sessionLog, prevRackCondition);
+        const layoutSave = await saveRoomLayout(room, newModData, oldRoomName,sessionLog, prevRackCondition, status);
         let errors;
         if (layoutSave.success === false) {
             errors = Array.isArray(layoutSave.errors) ? layoutSave.errors : [layoutSave.errors];
         }
-        result = {success: layoutSave.success, roomName: roomName, reason: errors};
+        result = {success: layoutSave.success, roomName: roomName, reason: errors, historyid: layoutSave.historyid};
     }
     catch (e) {
         const errors = Array.isArray(e.errors) ? e.errors : [e.errors];
@@ -1514,3 +1632,172 @@ export const saveRoomHelper = async (room: Room, sessionLog: SessionLog, oldTemp
     // Determine success or failure
     return result;
 }
+
+
+/**
+ * Helper function that fetches cage size requirements from ehr_lookups.cageclass,
+ * retrieves the animals currently in a room + cage from study.housing_test,
+ * looks up their current weights in study.demographicsWeightChange
+ * and determines if the cage is over or under its weight limit or height requirement.
+ *
+ * @param room Room name
+ * @param cage Cage objectId in housing_test and cageui.cages
+ * @param animalIds Optional list of animal IDs (e.g. planned occupants during transfer)
+ * @param abortSignal Optional AbortSignal for query cancellation
+ * @returns CageWeightResult containing allowedWeight, actualWeight, status ('over' | 'under' | 'equal'), isOverWeight, hasInsufficientHeight, and details.
+ */
+export const evaluateCageWeightLimit = (
+    room: string,
+    cage: string,
+    cageClassList: CageClassRecord[],
+    cageDimensions: { sqft: number | null; height: number | null },
+    animals: AnimalWeightInfo[]
+): CageWeightResult => {
+    const cageSqft = cageDimensions?.sqft ?? null;
+    const cageHeight = cageDimensions?.height ?? null;
+
+    // Handle empty cage — no animals means no constraint
+    if (animals.length === 0) {
+        return {
+            room,
+            cage,
+            actualWeight: 0,
+            isOverWeight: false,
+            hasInsufficientHeight: false,
+            status: 'under',
+            cageSqft,
+            cageHeight,
+            requiredSqft: 0,
+            requiredHeight: 0,
+            animals: [],
+            perAnimalWeightCheck: {
+                status: 'under',
+                overWeightAnimals: [],
+                overHeightAnimals: [],
+            },
+        };
+    }
+
+    // Helper: find best tier for weight (inclusively: low ≤ w ≤ high; prefer higher low)
+    const getBestTier = (weight: number): CageClassRecord | null => {
+        if (cageClassList.length === 0) return null;
+
+        const w = Math.max(0, weight); // no negative weights
+
+        // Filter matching tiers
+        const candidates = cageClassList.filter(
+            tier => tier.low <= w && w <= tier.high
+        );
+
+        // Prefer highest low (most specific), then highest high
+        candidates.sort((a, b) => {
+            if (b.low !== a.low) return b.low - a.low;
+            return b.high - a.high;
+        });
+
+        return candidates[0] ?? null;
+    };
+
+    // Per-animal sqft & height
+    let totalRequiredSqft = 0;
+    let maxRequiredHeight = 0;
+    const overWeightAnimals: PerAnimalWeightCheck['overWeightAnimals'] = [];
+    const overHeightAnimals: PerAnimalWeightCheck['overHeightAnimals'] = [];
+
+    for (const animal of animals) {
+        const weight = animal.weight ?? 0;
+        const tier = getBestTier(weight);
+        const requiredSqft = tier?.sqft ?? 0;
+        const requiredHeight = tier?.height ?? 0;
+
+        totalRequiredSqft += requiredSqft;
+        maxRequiredHeight = Math.max(maxRequiredHeight, requiredHeight);
+
+        // Track per-animal overages (for error reporting)
+        if (cageSqft !== null && requiredSqft > cageSqft) {
+            overWeightAnimals.push({
+                id: animal.id,
+                weight: animal.weight,
+                limit: cageSqft
+            });
+        }
+
+        if (cageHeight !== null && requiredHeight > cageHeight) {
+            overHeightAnimals.push({
+                id: animal.id,
+                limit: cageHeight
+            });
+        }
+    }
+
+    const isOverWeight = cageSqft !== null && totalRequiredSqft > cageSqft;
+    const isHeightOver = cageHeight !== null && maxRequiredHeight > cageHeight;
+
+    const isOverAny = isOverWeight || isHeightOver;
+
+    return {
+        room,
+        cage,
+        actualWeight: Math.round(animals.reduce((sum, a) => sum + (a.weight || 0), 0) * 100) / 100,
+        isOverWeight,
+        hasInsufficientHeight: isHeightOver,
+        status: isOverAny ? 'over' : 'under',
+        cageSqft,
+        cageHeight,
+        requiredSqft: Math.round(totalRequiredSqft * 100) / 100,
+        requiredHeight: Math.round(maxRequiredHeight * 100) / 100,
+        animals: animals.map(a => ({ id: a.id, weight: a.weight })),
+        perAnimalWeightCheck: {
+            status: isOverAny ? 'over' : 'under',
+            overWeightAnimals,
+            overHeightAnimals,
+        }
+    };
+};
+
+export const checkCageWeightLimit = async (
+    room: string,
+    cage: string,
+    animalIds?: string[],
+    abortSignal?: AbortSignal,
+    prefetchedDimensions?: { sqft: number | null; height: number | null }
+): Promise<CageWeightResult> => {
+    try {
+        // 1. Fetch cage class, dimensions, and occupants
+        const [cageClassList, cageDimensions, defaultAnimalIds] = await Promise.all([
+            fetchCageSizeReq(abortSignal),
+            prefetchedDimensions
+                ? Promise.resolve(prefetchedDimensions)
+                : fetchCageDimensions(cage, abortSignal),
+            animalIds
+                ? Promise.resolve(animalIds)
+                : fetchAnimalsInActiveHousingCage(room, cage, abortSignal)
+        ]);
+
+        const targetAnimalIds = animalIds || defaultAnimalIds;
+        const animals = await fetchDemographicsWeights(targetAnimalIds, abortSignal);
+
+        return evaluateCageWeightLimit(room, cage, cageClassList, cageDimensions, animals);
+    } catch (e) {
+        console.error('Error checking cage weight limit:', e);
+        // Fail-safe: return safe default that will NOT block move (if data missing)
+        return {
+            room,
+            cage,
+            actualWeight: 0,
+            isOverWeight: false,
+            hasInsufficientHeight: false,
+            status: 'under',
+            cageSqft: null,
+            cageHeight: null,
+            requiredSqft: 0,
+            requiredHeight: 0,
+            animals: [],
+            perAnimalWeightCheck: {
+                status: 'under',
+                overWeightAnimals: [],
+                overHeightAnimals: [],
+            },
+        };
+    }
+};

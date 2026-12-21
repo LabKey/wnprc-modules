@@ -22,15 +22,21 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.labkey.api.data.Container;
 import org.labkey.api.ldk.ExtendedSimpleModule;
+import org.labkey.api.ldk.notification.Notification;
+import org.labkey.api.ldk.notification.NotificationService;
 import org.labkey.api.module.Module;
+import org.labkey.api.module.ModuleContext;
 import org.labkey.api.query.DefaultSchema;
 import org.labkey.api.query.QuerySchema;
 import org.labkey.api.security.roles.RoleManager;
 import org.labkey.api.view.WebPartFactory;
+import org.labkey.cageui.dataentry.CageUIRecordDeleteRunner;
+import org.labkey.cageui.notification.CageUIHousingTransferNotification;
 import org.labkey.cageui.query.CageUIUserSchema;
 import org.labkey.cageui.security.permissions.CageUIAdoptionsPermission;
 import org.labkey.cageui.security.permissions.CageUIAnimalEditorPermission;
 import org.labkey.cageui.security.permissions.CageUIAnimalReviewerPermission;
+import org.labkey.cageui.security.permissions.CageUIForceSubmitPermission;
 import org.labkey.cageui.security.permissions.CageUILayoutEditorAccessPermission;
 import org.labkey.cageui.security.permissions.CageUIModificationEditorPermission;
 import org.labkey.cageui.security.permissions.CageUINotesEditorPermission;
@@ -40,12 +46,16 @@ import org.labkey.cageui.security.permissions.CageUITemplateCreatorPermission;
 import org.labkey.cageui.security.permissions.CageUIUserPermission;
 import org.labkey.cageui.security.roles.CageUIAdminRole;
 import org.labkey.cageui.security.roles.CageUIAdoptionsRole;
+import org.labkey.cageui.security.roles.CageUIHousingTransferAdminRole;
 import org.labkey.cageui.security.roles.CageUIModificationEditorRole;
 import org.labkey.cageui.security.roles.CageUIRoomCreatorRole;
 import org.labkey.cageui.security.roles.CageUIRoomModifierRole;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 public class CageUIModule extends ExtendedSimpleModule
@@ -61,7 +71,7 @@ public class CageUIModule extends ExtendedSimpleModule
     @Override
     public @Nullable Double getSchemaVersion()
     {
-        return 26.002;
+        return 26.004;
     }
 
     @Override
@@ -79,6 +89,13 @@ public class CageUIModule extends ExtendedSimpleModule
         registerPermissions();
     }
 
+    @Override
+    protected void doStartupAfterSpringConfig(ModuleContext moduleContext)
+    {
+        this.registerNotifications();
+        CageUIRecordDeleteRunner.schedule();
+    }
+
     private void registerPermissions()
     {
         RoleManager.registerPermission(new CageUIRoomCreatorPermission());
@@ -91,6 +108,7 @@ public class CageUIModule extends ExtendedSimpleModule
         RoleManager.registerPermission(new CageUINotesEditorPermission());
         RoleManager.registerPermission(new CageUIUserPermission());
         RoleManager.registerPermission(new CageUIAdoptionsPermission());
+        RoleManager.registerPermission(new CageUIForceSubmitPermission());
 
     }
 
@@ -101,6 +119,18 @@ public class CageUIModule extends ExtendedSimpleModule
         RoleManager.registerRole(new CageUIRoomModifierRole());
         RoleManager.registerRole(new CageUIModificationEditorRole());
         RoleManager.registerRole(new CageUIAdoptionsRole());
+        RoleManager.registerRole(new CageUIHousingTransferAdminRole());
+    }
+
+    public void registerNotifications() {
+
+        List<Notification> notifications = Arrays.asList(
+                new CageUIHousingTransferNotification(this, new ArrayList<>())
+        );
+
+        for (Notification notification : notifications) {
+            NotificationService.get().registerNotification(notification);
+        }
     }
 
     @Override

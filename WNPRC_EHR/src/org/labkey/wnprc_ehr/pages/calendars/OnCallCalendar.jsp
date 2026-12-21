@@ -170,7 +170,7 @@
                         <li>Leaving a voicemail or sending a text message without further follow up is NOT appropriate when contacting the veterinarian for animal concerns.</li>
                     </ul>
                     <br>
-                    <li>If the <strong>Supervisor</strong> cannot be reached after multiple attempts, contact another supervisor listed or Bonnie Friscino (Colony Manager) at 209-6522.</li>
+                    <li>If the <strong>Supervisor</strong> cannot be reached after multiple attempts, contact another supervisor listed or Erika Swanson Petro (Colony Manager) at 608-445-3660.</li>
                     <ul>
                         <li>For facility in-house emergencies (e.g. water leaks, broken pipes, and temperature problems), contact the Physical Plant at 263-3333 (after hours)
                             or Bruce Pape (209-6808) as well as the supervisor.</li>

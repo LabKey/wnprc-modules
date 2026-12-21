@@ -19,6 +19,7 @@ import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.labkey.test.Locator;
 import org.labkey.test.categories.WNPRC_EHR;
+import org.labkey.test.pages.query.SourceQueryPage;
 import org.labkey.test.tests.ehr.ComplianceTrainingTest;
 import org.labkey.test.util.DataRegionTable;
 import org.labkey.test.util.Ext4Helper;
@@ -40,36 +41,28 @@ public class WNPRCComplianceTrainingTest extends ComplianceTrainingTest
         SchemaHelper schemaHelper = new SchemaHelper(this);
         schemaHelper.createLinkedSchema(getProjectName(), "PublicSOPs", "/" + getProjectName(), null, "lists", null, null);
 
-        goToSchemaBrowser();
-        selectQuery("PublicSOPs", "SOPs");
-
-        waitForText(10000, "edit metadata");
-        clickAndWait(Locator.linkWithText("edit metadata"));
-        clickButton("Edit Source", defaultWaitForPage);
-        _ext4Helper.clickExt4Tab("XML Metadata");
-        setCodeEditorValue("metadataText", "<tables xmlns=\"http://labkey.org/data/xml\">\n" +
-                "  <table tableName=\"SOPs\" tableDbType=\"NOT_IN_DB\">\n" +
-                "    <columns>\n" +
-                "      <column columnName=\"PDF\">\n" +
-                "        <dimension>true</dimension>\n" +
-                "        <fk>\n" +
-                "          <fkDbSchema>lists</fkDbSchema>\n" +
-                "          <fkTable>SOPs</fkTable>\n" +
-                "          <fkColumnName>Id</fkColumnName>\n" +
-                "        </fk>\n" +
-                "      </column>\n" +
-                "      <column columnName=\"LinkedPDF\" wrappedColumnName=\"Id\">\n" +
-                "        <fk>\n" +
-                "          <fkDbSchema>lists</fkDbSchema>\n" +
-                "          <fkTable>SOPs</fkTable>\n" +
-                "          <fkColumnName>Id</fkColumnName>\n" +
-                "        </fk>\n" +
-                "      </column>\n" +
-                "    </columns>\n" +
-                "  </table>\n" +
-                "</tables>");
-        clickButton("Save", 0);
-        waitForElement(Locator.id("status").withText("Saved"));
+        SourceQueryPage.beginAt(this, getProjectName(), "PublicSOPs", "SOPs").setMetadataXml("""
+                <tables xmlns="http://labkey.org/data/xml">
+                  <table tableName="SOPs" tableDbType="NOT_IN_DB">
+                    <columns>
+                      <column columnName="PDF">
+                        <dimension>true</dimension>
+                        <fk>
+                          <fkDbSchema>lists</fkDbSchema>
+                          <fkTable>SOPs</fkTable>
+                          <fkColumnName>Id</fkColumnName>
+                        </fk>
+                      </column>
+                      <column columnName="LinkedPDF" wrappedColumnName="Id">
+                        <fk>
+                          <fkDbSchema>lists</fkDbSchema>
+                          <fkTable>SOPs</fkTable>
+                          <fkColumnName>Id</fkColumnName>
+                        </fk>
+                      </column>
+                    </columns>
+                  </table>
+                </tables>""").clickSave();
     }
 
     @Test

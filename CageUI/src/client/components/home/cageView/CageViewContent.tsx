@@ -20,28 +20,33 @@ import * as React from 'react';
 import { FC, useEffect, useState } from 'react';
 import '../../../cageui.scss';
 import { useHomeNavigationContext } from '../../../context/HomeNavigationContextManager';
-import { CageDimensions } from '../../../types/typings';
+import { CageDimensions, CageWeightResult } from '../../../types/typings';
 import { labkeyActionSelectWithPromise } from '../../../api/labkeyActions';
 import { Filter } from '@labkey/api';
 import { SubViewContent } from '../SubViewContent';
 import { CageDetails } from './CageDetails';
 import { getCageNumDisplay } from '../../../utils/homeHelpers';
+import { checkCageWeightLimit } from '../../../utils/helpers';
+import { CageAnimalNotes } from './CageAnimalNotes';
 
 export const CageViewContent: FC = () => {
     const {selectedCage, selectedLocalRoom, selectedRack} = useHomeNavigationContext();
     const [cageDimensions, setCageDimensions] = useState<CageDimensions>(null);
+    const [cageWeights, setCageWeights] = useState<CageWeightResult>(null);
 
     useEffect(() => {
-        if (!selectedCage) {
+        if (!selectedCage || !selectedLocalRoom) {
             return;
         }
         const opts = {
             schemaName: 'cageui',
             queryName: 'cages',
+            columns: ['length', 'width', 'height', 'sqft'],
             filterArray: [Filter.create('objectid', selectedCage.objectId, Filter.Types.EQUAL)]
         };
 
         labkeyActionSelectWithPromise(opts).then(res => {
+            let prefetchedDims: { sqft: number | null; height: number | null } | undefined;
             if (res.rowCount === 1) {
                 const cage = res.rows[0];
                 setCageDimensions({
@@ -50,15 +55,22 @@ export const CageViewContent: FC = () => {
                     height: cage.height,
                     sqft: cage.sqft,
                 });
+                prefetchedDims = {
+                    sqft: cage.sqft !== null && cage.sqft !== undefined ? parseFloat(cage.sqft) : null,
+                    height: cage.height !== null && cage.height !== undefined ? parseFloat(cage.height) : null,
+                };
             }
+            checkCageWeightLimit(selectedLocalRoom.name, selectedCage.objectId, undefined, undefined, prefetchedDims).then(r => {
+                setCageWeights(r);
+            });
         });
+
     }, [selectedCage]);
 
 
     return (
         selectedCage &&
-        <div className={'room-view-container'}
-             key={'layout-' + selectedLocalRoom + '-rack-' + selectedRack.itemId + '-' + selectedCage.cageNum}>
+        <div className={'room-view-container'}>
             <div className={'room-view-title'}>
                 <span>
                     {getCageNumDisplay(selectedCage.cageNum)}
@@ -67,9 +79,16 @@ export const CageViewContent: FC = () => {
             <SubViewContent
                     tabs={[{
                         name: 'Details',
-                        children: <CageDetails cageDimensions={cageDimensions}/>
-                    }
-                    ]}
+                        children: <CageDetails
+                            cageWeights={cageWeights}
+                            cageDimensions={cageDimensions}
+                        />
+                    }, {
+                        name: 'Animals',
+                        children: <CageAnimalNotes
+                            cage={selectedCage}
+                        />
+                    }]}
             />
         </div>
     );

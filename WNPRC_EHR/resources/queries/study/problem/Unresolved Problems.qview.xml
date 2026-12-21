@@ -6,7 +6,7 @@
                 <property name="columnTitle" value="Current Room"/>
             </properties>
         </column>
-        <column name="Id/curLocation/cage">
+        <column name="Id/curLocation/cage/display_name">
             <properties>
                 <property name="columnTitle" value="Current Cage"/>
             </properties>
@@ -24,6 +24,6 @@
     </filters>
     <sorts>
         <sort column="Id/curLocation/room"/>
-        <sort column="Id/curLocation/cage"/>
+        <sort column="Id/curLocation/cage/cage_number"/>
     </sorts>
 </customView>

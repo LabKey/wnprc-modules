@@ -9,7 +9,7 @@ SELECT
 i.id,
 i.area,
 i.room,
-i.cage,
+i.cageNew as Cage,
 i.date,
 i.DateOnly,
 'Obs' as type,

@@ -29,7 +29,8 @@ export interface HomeNavigationContextType {
     selectedRackGroup: RackGroup;
     selectedRack: Rack;
     selectedCage: Cage;
-    navigateTo: (page: SelectedPage) => void;
+    navigateTo: (page: SelectedPage, forceReload?: boolean) => void;
+    getRoomData: (roomName: string, forceReload?: boolean) => Promise<Room>;
     userProfile: Security.GetUserPermissionsResponse;
     setIsNavLoading: React.Dispatch<SetStateAction<boolean>>;
     isNavLoading: boolean;

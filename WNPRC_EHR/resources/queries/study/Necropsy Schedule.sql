@@ -31,8 +31,8 @@ SELECT lsid
                                  AND w2.weight IS NOT NULL)) AS DOUBLE) AS weight
       ,animalid.Demographics.medical                        AS medical
       ,animalid.curLocation.room                            AS cur_room
-      ,animalid.curLocation.cage                            AS cur_cage
-      ,animalid.curLocation.cond.title                      AS cur_cond
+      ,animalid.curLocation.cage.display_name                            AS cur_cage
+      ,animalid.curLocation.cond.final_condition                      AS cur_cond
       ,date
       ,created
       ,caseno

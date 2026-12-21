@@ -21,9 +21,10 @@
                     <column columnName="location">
                         <columnTitle>Location</columnTitle>
                         <fk>
-                            <fkDbSchema>ehr_lookups</fkDbSchema>
-                            <fkTable>cage</fkTable>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
                             <fkColumnName>location</fkColumnName>
+                            <fkDisplayColumnName>location</fkDisplayColumnName>
                         </fk>
                     </column>
                 </columns>

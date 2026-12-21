@@ -17,7 +17,8 @@ SELECT
   animal_ob.id,                                    --  +
   animal_ob.id.dataset.activehousing.area as area, --  |
   animal_ob.id.dataset.activehousing.room as room, --  |
-  animal_ob.id.dataset.activehousing.cage as cage, --  |
+  animal_ob.id.dataset.activehousing.cage as cageNew, --  |
+  null as cage,
   animal_ob.date,                                  --  |
   cast(animal_ob.date as DATE) as DateOnly,        --  |
   animal_ob.performedby as performedby,                 --  |
@@ -43,6 +44,7 @@ SELECT
   cage_ob.id as id,                                --  +
   cage_ob.area as area,                            --  |
   cage_ob.room as room,                            --  |
+  cage_ob.cageNew as cageNew,                            --  |
   cage_ob.cage as cage,                            --  |
   cage_ob.date,                                    --  |
   cast(cage_ob.date as DATE) as DateOnly,          --  |
@@ -70,6 +72,7 @@ SELECT
   ok_room.room.area as area,                       --  |
   ok_room.room as room,                            --  |
   null as cage,                                    --  |
+  null as cageNew,                                    --  |
   ok_room.date,                                    --  |
   cast(ok_room.date as DATE) as DateOnly,          --  |
   ok_room.userid as performedby,                        --  |

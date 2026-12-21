@@ -14,7 +14,43 @@ function onInit(event, helper){
     });
 }
 
+function assignCondition(helper, scriptErrors, row, oldRow){
 
+    if (helper.isETL() || helper.isValidateOnly()){
+        return;
+    }
+
+    if (!row.initialRoom || !row.Id || !row.date){
+        if (!row.initialRoom && oldRow && oldRow.initialRoom){
+            row.condNew = null;
+        }
+        return;
+    }
+
+    var locationOrParentsChanged = oldRow && (
+            (row.initialRoom || null) !== (oldRow.initialRoom || null) ||
+            (row.cageNew || null) !== (oldRow.cageNew || null) ||
+            (row.dam || null) !== (oldRow.dam || null) ||
+            (row.sire || null) !== (oldRow.sire || null)
+    );
+
+    if (!oldRow || !row.condNew || locationOrParentsChanged){
+        try {
+            var conditionId = WNPRC.Utils.getJavaHelper().calculateAndCreateHousingCondition(
+                    row.Id,
+                    row.date,
+                    row.initialRoom,
+                    (row.cageNew || null),
+                    row
+            );
+            if (conditionId){
+                row.condNew = conditionId;
+            }
+        } catch (e) {
+            EHR.Server.Utils.addError(scriptErrors, 'condNew', e, 'ERROR');
+        }
+    }
+}
 
 function onUpsert(helper, scriptErrors, row, oldRow) {
 
@@ -31,17 +67,22 @@ function onUpsert(helper, scriptErrors, row, oldRow) {
 
 EHR.Server.TriggerManager.registerHandlerForQuery(EHR.Server.TriggerManager.Events.ON_BECOME_PUBLIC, 'study', 'Arrival', function(scriptErrors, helper, row, oldRow) {
     helper.registerArrival(row.Id, row.date);
-
+    assignCondition(helper, scriptErrors, row, oldRow);
     //if not already present, we insert into demographics
     if (!helper.isETL() && !helper.isGeneratedByServer()){
-        var birthErrors = helper.getJavaHelper().onAnimalArrival(row.id, row, helper.getExtraBirthFieldMappings(), helper.getExtraDemographicsFieldMappings());
+        var birthErrors = helper.getJavaHelper().onAnimalArrival(row.Id, row, helper.getExtraBirthFieldMappings(), helper.getExtraDemographicsFieldMappings());
         if (birthErrors){
             EHR.Server.Utils.addError(scriptErrors, 'birth', birthErrors, 'ERROR');
         }
 
         //if room provided, we insert into housing
-        if (row.initialRoom){
-            helper.getJavaHelper().createHousingRecord(row.Id, row.date, null, row.initialRoom, (row.initialCage || null), (row.initialCond || null));
+        if (row.initialRoom && row.Id && row.date){
+            try {
+                console.log("Trying to run create housing record");
+                WNPRC.Utils.getJavaHelper().createHousingRecord(row.Id, row.date, null, row.initialRoom, (row.cageNew || null), null, null, row.condNew);
+            }catch (e) {
+                EHR.Server.Utils.addError(scriptErrors, 'housing', e, 'ERROR');
+            }
         }
     }
 });

@@ -17,9 +17,8 @@
  */
 
 import React, { FC, useEffect, useState } from 'react';
-import { Query } from '@labkey/api';
 import { Button } from 'react-bootstrap';
-import { labkeyActionSelectWithPromise } from '../../api/labkeyActions';
+import { fetchRackTypes } from '../../api/popularQueries';
 import Select from 'react-select';
 import { isRackDefault } from '../../utils/LayoutEditorHelpers';
 import { RackChangeOption, UnitType } from '../../types/typings';
@@ -43,14 +42,9 @@ export const CreateRackPopup: FC<CreateRackPopupProps> = (props) => {
     const [rackIdValue, setRackIdValue] = useState<string>('');
 
     useEffect(() => {
-        const rackTypesConfig: Query.SelectRowsOptions = {
-            schemaName: 'cageui',
-            queryName: 'rack_types',
-            columns: ['displayName', 'rowid', 'type', 'manufacturer/title', 'manufacturer/value', 'size', 'stationary'],
-        };
-        labkeyActionSelectWithPromise(rackTypesConfig).then((rackTypesResult) => {
-            if (rackTypesResult.rowCount > 0) {
-                const options = rackTypesResult.rows.reduce((acc, row) => {
+        fetchRackTypes().then((rackTypesRows) => {
+            if (rackTypesRows.length > 0) {
+                const options = rackTypesRows.reduce((acc, row) => {
                     if (!isRackDefault(row.type)) {
                         acc.push({
                             value: {

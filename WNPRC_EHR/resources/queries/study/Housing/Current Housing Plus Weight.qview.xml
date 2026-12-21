@@ -4,8 +4,8 @@
         <column name="date"/>
         <column name="enddate"/>
         <column name="room"/>
-        <column name="cage"/>
-        <column name="cond"/>
+        <column name="cageNew"/>
+        <column name="condNew"/>
         <column name="reason"/>
         <!--<column name="isTemp"/>-->
         <!--<column name="restraintType"/>-->
@@ -42,6 +42,6 @@
    </filters>
    <sorts>
        <sort column="room" descending="false"/>
-       <sort column="cage" descending="false"/>
+       <sort column="cageNew" descending="false"/>
    </sorts>
 </customView>

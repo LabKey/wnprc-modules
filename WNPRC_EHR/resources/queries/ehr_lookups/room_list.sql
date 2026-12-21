@@ -8,6 +8,6 @@ SELECT
 
   c.room.area as area
   
-FROM ehr_lookups.cages c
+FROM cageui.cagesInRoom c
 where c.room != '' and c.room is not null
 group by c.room, c.room.area

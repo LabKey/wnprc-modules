@@ -6,12 +6,13 @@
                 <property name="columnTitle" value="Room"/>
             </properties>
         </column>
-        <column name="Id/curLocation/cage">
+        <column name="Id/curLocation/cage/display_name">
             <properties>
                 <property name="columnTitle" value="Cage"/>
             </properties>
         </column>
-        <!--<column name="Id/curLocation/cond">-->
+
+        <!--<column name="Id/curLocation/cond/final_condition">-->
             <!--<properties>-->
                 <!--<property name="columnTitle" value="Condition"/>-->
             <!--</properties>-->
@@ -69,7 +70,7 @@
     </filters>
     <sorts>
         <sort column="Id/curLocation/room" descending="false"/>
-        <sort column="Id/curLocation/cage" descending="false"/>
+        <sort column="Id/curLocation/cage/cage_number" descending="false"/>
         <sort column="Id" descending="false"/>
     </sorts>
 </customView>

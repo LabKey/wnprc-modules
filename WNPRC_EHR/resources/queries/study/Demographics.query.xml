@@ -141,7 +141,7 @@
                         <isHidden>true</isHidden>
                         <shownInInsertView>false</shownInInsertView>
                         <columnTitle>Room</columnTitle>
-                        <url>/ehr/cageDetails.view?
+                        <url>/wnprc_ehr/cageDetails.view?
                             room=${room}&amp;
                         </url>
                         <fk>
@@ -153,8 +153,23 @@
                     <column columnName="cage">
                         <isHidden>true</isHidden>
                         <shownInInsertView>false</shownInInsertView>
+                        <columnTitle>Cage Old</columnTitle>
+                        <url>/EHR/cageDetails.view?
+                            room=${room}&amp;
+                            cage=${cageOld}&amp;
+                        </url>
+                    </column>
+                    <column columnName="cageNew">
+                        <isHidden>true</isHidden>
+                        <shownInInsertView>false</shownInInsertView>
                         <columnTitle>Cage</columnTitle>
-                        <url>/ehr/cageDetails.view?
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+                        </fk>
+                        <url>/wnprc_ehr/cageDetails.view?
                             room=${room}&amp;
                             cage=${cage}&amp;
                         </url>
@@ -163,11 +178,23 @@
                         <isHidden>true</isHidden>
                         <shownInInsertView>false</shownInInsertView>
                         <displayWidth>30</displayWidth>
-                        <columnTitle>Condition</columnTitle>
+                        <columnTitle>Condition Old</columnTitle>
                         <fk>
                             <fkDbSchema>ehr_lookups</fkDbSchema>
                             <fkTable>housing_condition_codes</fkTable>
                             <fkColumnName>value</fkColumnName>
+                        </fk>
+                    </column>
+                    <column columnName="condNew">
+                        <isHidden>true</isHidden>
+                        <shownInInsertView>false</shownInInsertView>
+                        <displayWidth>30</displayWidth>
+                        <columnTitle>Condition</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>housing_condition_records</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>final_condition</fkDisplayColumnName>
                         </fk>
                     </column>
                     <column columnName="weight">

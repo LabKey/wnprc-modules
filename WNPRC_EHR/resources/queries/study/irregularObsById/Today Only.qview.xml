@@ -5,13 +5,14 @@
             <!--<property name="columnTitle" value="Current Room"/>-->
         <!--</properties>-->
       <!--</column>-->
-      <!--<column name="Id/curLocation/cage">-->
+      <!--<column name="Id/curLocation/cage/display_name">-->
           <!--<properties>-->
             <!--<property name="columnTitle" value="Current Cage"/>-->
           <!--</properties>-->
       <!--</column>-->
       <column name="room"/>
       <column name="cage"/>
+      <column name="cageNew"/>
       <column name="Id"/>
       <column name="date"/>
       <column name="userid"/>

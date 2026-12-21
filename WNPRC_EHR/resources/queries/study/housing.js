@@ -51,7 +51,7 @@ function onUpsert(helper, scriptErrors, row, oldRow){
                 for (let i = 0; i < housingRows[propertyName].length; i++) {
                     if (housingRows[propertyName][i].event === 'insert' && !housingRows[propertyName][i].enddate
                             && housingRows[propertyName][i].reason && housingRows[propertyName][i].room
-                            && housingRows[propertyName][i].cage && housingRows[propertyName][i].date
+                            && housingRows[propertyName][i].cageNew && housingRows[propertyName][i].date
                             && housingRows[propertyName][i].Id) {
                         housingRows[propertyName][i].date = new Date(housingRows[propertyName][i].date);
                         housingRows[propertyName][i].currentId = row.Id;

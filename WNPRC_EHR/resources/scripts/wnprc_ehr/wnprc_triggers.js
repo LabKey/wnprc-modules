@@ -54,21 +54,6 @@ exports.init = function (EHR) {
         }
     });
 
-    //NOTE: this is getting passed the LK errors object, rather than the EHR wrapper
-    EHR.Server.TriggerManager.registerHandlerForQuery(EHR.Server.TriggerManager.Events.BEFORE_UPSERT, 'ehr', 'cage', function (helper, scriptErrors, row) {
-        //pad cage to 4 digits if numeric
-        if (row.cage && !isNaN(row.cage)) {
-            row.cage = EHR.Server.Utils.padDigits(row.cage, 4);
-        }
-
-        if (row.room)
-            row.room = row.room.toLowerCase();
-
-        row.location = row.room;
-        if (row.cage)
-            row.location += '-' + row.cage;
-    });
-
     EHR.Server.TriggerManager.registerHandlerForQuery(EHR.Server.TriggerManager.Events.INIT, 'study', 'treatment_order', function (event, helper) {
         helper.setScriptOptions({
             removeTimeFromDate: true,
@@ -225,10 +210,10 @@ exports.init = function (EHR) {
             description.push('Sire: ' + EHR.Server.Utils.nullToString(row.sire));
         if (row.room)
             description.push('Room: ' + EHR.Server.Utils.nullToString(row.room));
-        if (row.cage)
-            description.push('Cage: ' + EHR.Server.Utils.nullToString(row.cage));
-        if (row.cond)
-            description.push('Cond: ' + EHR.Server.Utils.nullToString(row.cond));
+        if (row.cageNew)
+            description.push('Cage New: ' + EHR.Server.Utils.nullToString(row.cageNew));
+        if (row.condNew)
+            description.push('Cond New: ' + EHR.Server.Utils.nullToString(row.condNew));
         if (row.weight)
             description.push('Weight: ' + EHR.Server.Utils.nullToString(row.weight));
         if (row.wdate)
@@ -640,22 +625,22 @@ exports.init = function (EHR) {
         date = EHR.Server.Utils.normalizeDate(date);
         var sqlDate = LABKEY.Query.sqlDateTimeLiteral(date);
 
-        var sql = "SELECT Id, room, cage, lsid FROM study.housing h " +
+        var sql = "SELECT Id, room, cageNew, lsid FROM study.housing h " +
                 "WHERE h.room='" + row.room + "' AND " +
                 "h.date <= " + sqlDate + " AND " +
                 "(h.enddate >= " + sqlDate + " OR h.enddate IS NULL) AND " +
                 "h.qcstate.publicdata = true ";
 
-        if (row.cage)
-            sql += " AND h.cage='" + row.cage + "'";
+        if (row.cageNew)
+            sql += " AND h.cageNew='" + row.cageNew + "'";
         return sql;
     }
 
     EHR.Server.TriggerManager.registerHandlerForQuery(EHR.Server.TriggerManager.Events.BEFORE_UPSERT, 'ehr', 'cage_observations', function (helper, scriptErrors, row) {
         row.performedby = row.performedby || row.userid || null;
 
-        if (row.cage && !isNaN(row.cage)) {
-            row.cage = EHR.Server.Utils.padDigits(row.cage, 4);
+        if (row.cageNew && !isNaN(row.cageNew)) {
+            row.cageNew = EHR.Server.Utils.padDigits(row.cageNew, 4);
         }
 
         // Do not allow someone to mark a cage as okay with observations.
@@ -671,7 +656,7 @@ exports.init = function (EHR) {
                 sql: sql,
                 success: function (data) {
                     if (!data || !data.rows || !data.rows.length) {
-                        if (!row.cage)
+                        if (!row.cageNew)
                             EHR.Server.Utils.addError(scriptErrors, 'room', 'No animals are housed in this room on this date', 'WARN');
                         else
                             EHR.Server.Utils.addError(scriptErrors, 'cage', 'No animals are housed in this cage on this date', 'WARN');
@@ -686,7 +671,7 @@ exports.init = function (EHR) {
         var description = [];
 
         if (row.no_observations === true) {
-            if (row.cage) {
+            if (row.cageNew) {
                 description = ["Cage Okay"]
             }
             else {

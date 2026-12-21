@@ -24,6 +24,6 @@ SELECT
     ELSE null
   END as area
   
-FROM ehr_lookups.cage c
+FROM cageui.cagesInRoom c
 where c.room != '' and c.room is not null
 group by c.room

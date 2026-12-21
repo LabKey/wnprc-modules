@@ -8,6 +8,56 @@
  * This is the default metadata applied to all queries when using getTableMetadata().  If adding attributes designed to be applied
  * to a given query in all contexts, they should be added here
  */
+
+function roomFilteredCageConfig(roomFieldName){
+    return {
+        xtype: 'combo',
+        store: {
+            xtype: 'labkey-store',
+            schemaName: 'cageui',
+            queryName: 'cagesInRoom',
+            columns: 'room,cage_object_id, display_name',
+            sort: 'cage_number',
+            autoLoad: false
+        },
+        displayField: 'display_name',
+        valueField: 'cage_object_id',
+        mode: 'local',
+        triggerAction: 'all',
+        typeAhead: true,
+        listeners: {
+            beforequery: function(qe){
+                var combo = qe.combo;
+                var form = combo.ownerCt && combo.ownerCt.getForm ? combo.ownerCt.getForm() : null;
+                var roomField = form ? form.findField(roomFieldName) : null;
+                var room = roomField ? roomField.getValue() : null;
+                if (!room)
+                    return false; // no room selected yet: don't list every cage
+                if (room !== combo.loadedRoom){
+                    combo.loadedRoom = room;
+                    combo.store.setUserFilters([LABKEY.Filter.create('room', room,
+                            LABKEY.Filter.Types.EQUAL)]);
+                    combo.store.load();
+                }
+            }
+        }
+    };
+}
+
+function gridEditorCageConfig(fieldName, config){
+    return {
+        buildDisplayString: function(config) {
+            const id = config.value;
+            const record = config.record;
+            // Step 1: Try to find display_name in current record (if pre-fetched)
+            if (record && record.get('display_name')) {
+                return Ext.util.Format.htmlEncode(record.get('display_name'));
+            }
+            return id !== null ? '<span style="color:#888">[' + id + ']</span>' : '<i>(empty)</i>';
+        }
+    };
+}
+
 EHR.Metadata.registerMetadata('Default', {
     allQueries: {
         fieldDefaults: {
@@ -145,8 +195,8 @@ EHR.Metadata.registerMetadata('Default', {
                 dateFormat: LABKEY.extDefaultDateFormat,
                 timeFormat: 'H:i'
             }
-        }
-        ,cage: {
+        },
+        cage: {
             editorConfig: {
                 listeners: {
                     change: function(field, val){
@@ -627,7 +677,9 @@ EHR.Metadata.registerMetadata('Default', {
                 editorConfig: {
                     plugins: ['ehr-usereditablecombo']
                 }
-            }
+            },
+            cageNew: {shownInGrid: false, lookups: false, formEditorConfig: roomFilteredCageConfig('room')}
+
         },
         'Parasitology Results': {
             organism: {
@@ -780,12 +832,8 @@ EHR.Metadata.registerMetadata('Default', {
                 //,allowBlank: false
             }
             ,cage: {
+                formEditorConfig: roomFilteredCageConfig('initialRoom'),
                 allowBlank: false
-            }
-            ,cond: {
-                allowBlank: false
-                ,shownInGrid: false
-                ,lookup:{ schemaName: 'ehr_lookups', queryName: 'housing_condition_codes', displayColumn: 'value', keyColumn: 'value'}
             }
             ,reason: {
                 shownInGrid: false,
@@ -1685,6 +1733,38 @@ EHR.Metadata.registerMetadata('Default', {
             }
         },
         cage_observations: {
+            cageNew: {
+                lookups: false,
+                formEditorConfig: roomFilteredCageConfig('room'),
+                getRenderer: function(col, meta, grid) {
+                    // same schema/query/columns the combo in roomFilteredCageConfig uses
+                    var store = EHR.ext.metaHelper.getLookupStore({
+                        lookup: {
+                            schemaName: 'cageui',
+                            queryName: 'cagesInRoom',
+                            keyColumn: 'cage_object_id',
+                            displayColumn: 'display_name'
+                        }
+                    });
+                    return function(value) {
+                        var rec = store.findExact("cage_object_id", value);
+                        if(rec !== -1 ){
+                            var idx = store.getAt(rec);
+                            if (!idx && grid && !store.fields)
+                                store.on('load', function(){ grid.getView().refresh(); }, null, {single: true});
+                            return Ext.util.Format.htmlEncode(idx ? idx.get('display_name') : value);
+                        }
+                    };
+                },/*
+                columnConfig: {
+                    renderer: function(value, meta, record, rowIndex, colIndex, store) {
+                        // Try both possibilities:
+                        return Ext.util.Format.htmlEncode(
+                                record.get('display_name') || record.get('cage_object_id')
+                        );
+                    }
+                }*/
+            },
             date: {
                 parentConfig: false,
                 hidden: false,
@@ -2296,22 +2376,7 @@ EHR.Metadata.registerMetadata('Default', {
                 hidden: false,
                 allowBlank: false
             },
-            initialCage: {
-                hidden: false,
-                allowBlank: false,
-                editorConfig: {
-                    listeners: {
-                        change: function(field, val){
-                            if(val && !isNaN(val)){
-                                var newVal = EHR.Utils.padDigits(val, 4);
-                                if(val != newVal)
-                                    field.setValue(newVal);
-                            }
-                        }
-                    }
-                }
-            },
-            initialCond: {hidden: false}
+            cageNew: {shownInGrid: false, lookups: false, formEditorConfig: roomFilteredCageConfig('initialRoom')}
         },
         Departure: {
             performedby: {hidden: true},
@@ -2372,11 +2437,7 @@ EHR.Metadata.registerMetadata('Default', {
             weight: {shownInGrid: false ,editorConfig: { forcePrecision: true, decimalPrecision : 3 }},
             wdate: {shownInGrid: false},
             room: {shownInGrid: false},
-            cage: {shownInGrid: false},
-            cond: {
-                shownInGrid: false
-                ,lookup:{ schemaName: 'ehr_lookups', queryName: 'housing_condition_codes', displayColumn: 'value', keyColumn: 'value'}
-            },
+            cageNew: {shownInGrid: false,lookups: false, formEditorConfig: roomFilteredCageConfig('room')},
             origin: {shownInGrid: false},
             estimated: {shownInGrid: false},
             conception: {shownInGrid: false}

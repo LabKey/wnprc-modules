@@ -10,4 +10,4 @@
  */
 
 SELECT * FROM ehr.cage_observations as cage_obs
-WHERE (cage_obs.cage IS NULL) AND (cage_obs.no_observations = TRUE)
+WHERE (cage_obs.cageNew IS NULL) AND (cage_obs.no_observations = TRUE)

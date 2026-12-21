@@ -9,7 +9,7 @@
 SELECT
 
   h1.id,
-  group_concat(DISTINCT h1.cond) as condition,
+  group_concat(DISTINCT h1.condNew.final_condition) as condition,
   count(DISTINCT h2.Id) AS NumRoommates,
   group_concat(DISTINCT h2.Id) as Roommates
 
@@ -23,7 +23,7 @@ LEFT OUTER JOIN study.Housing h2
       (COALESCE(h2.enddate, now()) > h1.date AND COALESCE(h2.enddate, now()) <= COALESCE(h1.enddate, now()))
 
       ) AND
-      h1.id != h2.id AND h1.room = h2.room AND h1.cage = h2.cage
+      h1.id != h2.id AND h1.room = h2.room AND h1.cageNew = h2.cageNew
       )
 
 

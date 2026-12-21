@@ -18,7 +18,6 @@
 
 import { GateContext } from './layoutEditorTypes';
 import { ConnectedCages, ConnectedModType, ConnectedRacks, EHRCageMods } from './homeTypes';
-import { Option } from '@labkey/components';
 import { SelectorOptions } from '../components/layoutEditor/RoomSizeSelector';
 
 /*
@@ -209,6 +208,7 @@ export interface Cage {
     x: number; // x coordinate of cage in rack coordinate plane
     y: number; // y coordinate of cage in rack coordinate plane
     size: number; // length in cells of cage square of svg image
+    animals?: AnimalInCage[]; // animal ids in current cage
     extraContext?: { [key: string]: any }; // extra context if needed for cage
     mods?: CageModificationsType;
 }
@@ -336,6 +336,11 @@ export interface AllHistoryData {
     endDate: number;
 }
 
+export interface AnimalInCage {
+    id: string;
+    remark: string;
+}
+
 export interface FullObjectHistoryData {
     isGhost: boolean;
     objectType: RoomObjectTypes | RackTypes | DefaultRackTypes;
@@ -345,6 +350,7 @@ export interface FullObjectHistoryData {
     // objectid of rack in racks table
     rack?: RackData | number;
     cage?: FullCageHistory | GhostCageData | number;
+    animals?: AnimalInCage[];
     xCoord: number;
     yCoord: number;
 }
@@ -474,4 +480,44 @@ export interface SessionLog {
     userAgent: string;
     schemaName: string;
     queryName: string;
+}
+
+export interface CageClassRecord {
+    low: number;
+    high: number;
+    sqft: number;
+    height: number;
+}
+
+export interface AnimalWeightInfo {
+    id: string;
+    weight: number | null;
+}
+
+// Only include fields needed for error messages
+export interface PerAnimalWeightCheck {
+    status: 'over' | 'under';
+    overWeightAnimals: { id: string; weight: number | null; limit: number | null }[];
+    overHeightAnimals: { id: string; limit: number | null }[];
+}
+
+export interface CageWeightResult {
+    room: string;
+    cage: string;
+    actualWeight: number;         // sum of animal weights
+    isOverWeight: boolean;        // true if total sqft > cage.sqft
+    hasInsufficientHeight: boolean; // true if max required height > cage.height
+    status: 'over' | 'under' | 'equal'; // for completeness (can be derived)
+    cageSqft: number | null;
+    cageHeight: number | null;
+    requiredSqft: number;         // total required sqft (sum per animal)
+    requiredHeight: number;       // max required height (per animal)
+    animals: AnimalWeightInfo[];
+    perAnimalWeightCheck?: PerAnimalWeightCheck;
+}
+
+
+export interface SvgSizes {
+    value: string;
+    description: string;
 }

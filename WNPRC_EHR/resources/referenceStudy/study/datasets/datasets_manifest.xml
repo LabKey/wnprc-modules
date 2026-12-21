@@ -70,6 +70,9 @@
     <dataset name="ActiveHousing" id="5010" showByDefault="false" category="ColonyManagement" demographicData="true" type="Standard">
       <tags/>
     </dataset>
+    <dataset name="ActiveHousingTest" id="5018" showByDefault="false" category="ColonyManagement" demographicData="true" type="Standard">
+      <tags/>
+    </dataset>
     <dataset name="birth" id="1007" category="Clinical" demographicData="true" type="Standard">
       <tags/>
     </dataset>

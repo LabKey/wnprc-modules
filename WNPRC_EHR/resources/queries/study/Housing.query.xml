@@ -3,9 +3,9 @@
         <tables xmlns="http://labkey.org/data/xml">
             <table tableName="housing" tableDbType="TABLE" useColumnOrder="true">
                 <tableUrl />
-                <insertUrl />
+                <insertUrl>/cageui/housingTransfer.view</insertUrl>
                 <importUrl />
-                <updateUrl />
+                <updateUrl>/cageui/housingTransfer.view?lsid=${lsid}</updateUrl>
                 <deleteUrl />
                 <columns>
                     <column columnName="Id">
@@ -28,20 +28,42 @@
                         <columnTitle>Room</columnTitle>
                         <url>/EHR/cageDetails.view?room=${room}&amp;</url>
                     </column>
-                    <column columnName="cage">
+                    <column columnName="cageNew">
                         <!--<nullable>false</nullable>-->
                         <columnTitle>Cage</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>cages</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>cage_number</fkDisplayColumnName>
+                        </fk>
+                        <url>/wnprc_ehr/cageDetails.view?room=${room}&amp;cage=${cage}&amp;</url>
+                    </column>
+                    <column columnName="cage">
+                        <!--<nullable>false</nullable>-->
+                        <columnTitle>Cage Old</columnTitle>
                         <url>/EHR/cageDetails.view?room=${room}&amp;cage=${cage}&amp;</url>
+                    </column>
+                    <column columnName="condNew">
+                        <nullable>true</nullable>
+                        <columnTitle>Condition</columnTitle>
+                        <fk>
+                            <fkDbSchema>cageui</fkDbSchema>
+                            <fkTable>housing_condition_records</fkTable>
+                            <fkColumnName>objectid</fkColumnName>
+                            <fkDisplayColumnName>final_condition</fkDisplayColumnName>
+                        </fk>
                     </column>
                     <column columnName="cond">
                         <nullable>true</nullable>
-                        <columnTitle>Condition</columnTitle>
+                        <columnTitle>Condition Old</columnTitle>
                         <fk>
                             <fkDbSchema>ehr_lookups</fkDbSchema>
                             <fkTable>housing_condition_codes</fkTable>
                             <fkColumnName>value</fkColumnName>
                         </fk>
                     </column>
+
                     <column columnName="divider">
                         <columnTitle>Divider</columnTitle>
                         <fk>

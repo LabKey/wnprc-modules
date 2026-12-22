@@ -3435,7 +3435,7 @@ public class TriggerScriptHelper {
             return;
         }
 
-        boolean isSpecial = "x".equalsIgnoreCase(cond);
+        boolean isSpecial = "x".equalsIgnoreCase(cond) || room.equalsIgnoreCase("specialhousing");
         boolean isInTransit = "it".equalsIgnoreCase(cond);
         String newCondObjId = null;
         if(condObjId != null){

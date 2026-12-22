@@ -224,6 +224,10 @@ public class WNPRC_VirologyTest extends ViralLoadAssayTest
         }
         _containerHelper.createProject(getProjectNameRSEHR(),"Collaboration");
         _containerHelper.enableModules(Arrays.asList(MODULE_NAME, "Dumbster","Study", "EHR", "DataIntegration"));
+        // The RSEHR job is already scheduled against this folder and needs its EHR user
+        List<ModulePropertyValue> props = new ArrayList<>();
+        props.add(new ModulePropertyValue("EHR", PROJECT_NAME_RSEHR, "EHRAdminUser", getCurrentUser()));
+        setModuleProperties(props);
         //create study folder
         //just import study to root and tie down perms later
         //_containerHelper.createSubfolder(getProjectNameRSEHR(), RSEHR_PRIVATE_FOLDER_NAME, "Collaboration");
@@ -260,11 +264,6 @@ public class WNPRC_VirologyTest extends ViralLoadAssayTest
         navigateToFolder(PROJECT_NAME_EHR, PROJECT_NAME_EHR);
         _rconnHelper.goToManageRemoteConnections();
         _rconnHelper.createConnection(RSEHR_REMOTE_CONNECTION, WebTestHelper.getBaseURL(), getProjectNameRSEHR());
-
-        navigateToFolder(PROJECT_NAME_RSEHR, PROJECT_NAME_RSEHR);
-        List<ModulePropertyValue> props = new ArrayList<>();
-        props.add(new ModulePropertyValue("EHR", PROJECT_NAME_RSEHR, "EHRAdminUser", getCurrentUser()));
-        setModuleProperties(props);
 
         //create the public folder and wiki
         _userHelper.createUser(TEST_USER);

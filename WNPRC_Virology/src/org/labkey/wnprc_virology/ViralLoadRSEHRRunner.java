@@ -142,7 +142,12 @@ public class ViralLoadRSEHRRunner implements Job {
                 Map<String, Object> mp = getEmailListAndFolderInfo(child);
                 rowsToInsert.add(mp);
             }
-            User user = EHRService.get().getEHRUser(viralLoadContainer);
+            User user = EHRService.get().getEHRUser(viralLoadContainer, false);
+            if (user == null)
+            {
+                _log.warn("No EHR admin user configured for RSEHR Viral Load Parent Folder {}. Set the EHRAdminUser module property to run this job.", viralLoadContainer.getPath());
+                return false;
+            }
             SimpleQueryUpdater qu = new SimpleQueryUpdater(user, viralLoadContainer, "wnprc_virology", "folder_paths_with_readers");
             SimpleQueryFactory sf = new SimpleQueryFactory(user,viralLoadContainer);
             JSONArray rowsToDelete = sf.selectRows("wnprc_virology", "folder_paths_with_readers");

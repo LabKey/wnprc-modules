@@ -16,6 +16,7 @@
 package org.labkey.test.tests.wnprc_ehr;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.time.DateUtils;
 import org.assertj.core.api.Assertions;
 import org.awaitility.Awaitility;
 import org.jetbrains.annotations.Nullable;
@@ -3783,13 +3784,8 @@ public class WNPRC_EHRTest extends AbstractGenericEHRTest
         Double tubeVolOK = 1.0;
         Double quantityOK = tubeVolOK * numTubes;
         InsertRowsCommand bloodCmd = new InsertRowsCommand("study", "blood");
-        Calendar drawDay = Calendar.getInstance();
-        drawDay.add(Calendar.DATE, 10);
-        drawDay.set(Calendar.HOUR_OF_DAY, 9);
-        drawDay.set(Calendar.MINUTE, 0);
-        drawDay.set(Calendar.SECOND, 0);
-        drawDay.set(Calendar.MILLISECOND, 0);
-        Date dt = drawDay.getTime();
+        Date today = DateUtils.truncate(new Date(), Calendar.DATE);
+        Date dt = prepareDate(today, 10, 9);
         Integer requestPending = myReusableFunctions.getQCStateRowID("Request: Pending");
         Integer scheduled = myReusableFunctions.getQCStateRowID("Scheduled");
 
@@ -3815,7 +3811,7 @@ public class WNPRC_EHRTest extends AbstractGenericEHRTest
 
             }
         });
-        Date d2 = prepareDate(dt, 0, 1);
+        Date d2 = prepareDate(today, 10, 10);
         bloodCmd.addRow(new HashMap<String, Object>()
         {
             {

@@ -32,6 +32,8 @@ import org.labkey.api.query.QueryAction;
 import org.labkey.api.query.QueryService;
 import org.labkey.api.query.UserSchema;
 import org.labkey.api.security.User;
+import org.labkey.api.util.HtmlString;
+import org.labkey.api.util.HtmlStringBuilder;
 import org.labkey.api.view.ActionURL;
 import org.labkey.wnprc_billing.WNPRC_BillingModule;
 import org.labkey.wnprc_billing.WNPRC_BillingSchema;
@@ -136,11 +138,11 @@ public class WNPRCBillingNotificationProvider implements BillingNotificationProv
     }
 
     @Override
-    public boolean isBillingSchemaEnabled(User u, Container c, String alertType, StringBuilder msg)
+    public boolean isBillingSchemaEnabled(User u, Container c, String alertType, HtmlStringBuilder msg)
     {
         if (QueryService.get().getUserSchema(u, c, "wnprc_billing_public") == null)
         {
-            msg.append("<b>Warning: the WNPRC billing linked schema has not been enabled in this folder, so the " + alertType + " alert cannot run<p><hr>");
+            msg.unsafeAppend("<b>Warning: the WNPRC billing linked schema has not been enabled in this folder, so the ").append(alertType).unsafeAppend(" alert cannot run</b><p><hr>");
             return false;
         }
         return true;
@@ -153,7 +155,7 @@ public class WNPRCBillingNotificationProvider implements BillingNotificationProv
     }
 
     @Override
-    public List<StringBuilder> getAdditionalNotifications(User user)
+    public List<HtmlString> getAdditionalNotifications(User user)
     {
         return null;
     }
